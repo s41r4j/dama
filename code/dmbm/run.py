@@ -24,7 +24,7 @@ def build_contexts(system, items, histories, log=print, timebox_s=None):
         t = time.time()
         left = len(by_h) - len(per_h)                    # an even share of the remaining time-box for this history
         system.deadline = t + (t0 + timebox_s - t) / max(1, left) if timebox_s else None
-        system.truncated = False
+        system.truncated, system.done = False, 0
         try:
             system.ingest(hid, histories[hid])
         except Exception as e:
@@ -45,8 +45,9 @@ def build_contexts(system, items, histories, log=print, timebox_s=None):
         read = dict(USAGE)
         system.close(hid)
         n_turns = sum(len(s.turns) for s in histories[hid])
+        done = len(histories[hid]) if not system.truncated else system.done
         per_h.append({"history": hid, "turns": n_turns, "ingest_s": round(ingest_s, 2), "write": write, "read_llm": read,
-                      "truncated": system.truncated})
+                      "truncated": system.truncated, "sessions_done": done, "sessions_total": len(histories[hid])})
         log(f"{system.name}: {hid} ({n_turns} turns) ingested in {ingest_s:.1f} s, {write.get('llm_calls', 0)} LLM calls")
     ok = [h for h in per_h if "error" not in h]
     turns = sum(h["turns"] for h in ok) or 1
@@ -101,3 +102,28 @@ def _pct(xs, p):
         return None
     xs = sorted(xs)
     return xs[min(len(xs) - 1, int(round(p / 100 * (len(xs) - 1))))]
+
+
+def job_to_file(args):
+    """One process = one (system, history) job; result pickled to `path` (run 3 schedules these itself so every
+    history of every heavy system ingests at the same time against one shared deadline)."""
+    import os
+    import pickle
+    for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+        os.environ[k] = "1"                             # 4 Kaggle cores shared by ~20 workers and vLLM
+    os.environ["TOKENIZERS_PARALLELISM"] = "false"
+    os.environ["CUDA_VISIBLE_DEVICES"] = ""             # before torch is imported: workers stay off the GPUs
+    name, kw, items, histories, timebox_s, path = args
+    try:
+        import torch
+        torch.set_num_threads(1)
+    except Exception:
+        pass
+    try:
+        res = _worker((name, kw, items, histories, timebox_s))
+    except Exception as e:
+        res = ({}, {"per_history": [{"history": h, "error": f"{type(e).__name__}: {str(e)[:300]}",
+                                     "trace": traceback.format_exc()[-1500:]} for h in histories]})
+    with open(path + ".tmp", "wb") as f:
+        pickle.dump(res, f)
+    os.replace(path + ".tmp", path)

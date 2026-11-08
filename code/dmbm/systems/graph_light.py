@@ -107,6 +107,7 @@ class LightMem(System):
                     break
             if stop:
                 break
+            self.done = si + 1
         try:
             lm.construct_update_queue_all_entries()
             lm.offline_update_all_entries(score_threshold=0.8)
@@ -169,10 +170,12 @@ class Graphiti(System):
             self._port = 20000 + os.getpid() % 20000
             self._server = FalkorDB(str(d / f"falkor_{os.getpid()}.db"), serverconfig={"port": str(self._port)})
         cfg = LLMConfig(api_key="local", model=self.llm_model, small_model=self.llm_model, base_url=self.llm_url)
+        # run 2: in json_object mode the 9B missed required pydantic fields on every history; json_schema makes vLLM
+        # enforce the schema (constrained decoding). max_tokens: the client's 16,384 default equals the server's context.
         try:
-            llm = OpenAIGenericClient(config=cfg, structured_output_mode="json_object")
+            llm = OpenAIGenericClient(config=cfg, structured_output_mode="json_schema", max_tokens=4096)
         except TypeError:                                    # older signature
-            llm = OpenAIGenericClient(config=cfg)
+            llm = OpenAIGenericClient(config=cfg, max_tokens=4096)
         drv = FalkorDriver(host="127.0.0.1", port=self._port, database=tag[:60])
         g = G(graph_driver=drv, llm_client=llm, embedder=_BgeEmbedder(), cross_encoder=BGERerankerClient())
         self.loop.run_until_complete(g.build_indices_and_constraints())
@@ -182,13 +185,14 @@ class Graphiti(System):
         from graphiti_core.nodes import EpisodeType
         tag = "".join(c if c.isalnum() else "_" for c in hid)
         g = self._make(tag)
-        for s in sessions:
+        for si, s in enumerate(sessions):
             if self.out_of_time():
                 break
             body = "\n".join(f"{t.speaker}: {t.text}" for t in s.turns)
             when = parse_any_date(s.date) or datetime(2023, 1, 1)
             self.loop.run_until_complete(g.add_episode(name=f"session {s.session_id}", episode_body=body, source=EpisodeType.message,
                                                        source_description="chat session", reference_time=when, group_id=tag))
+            self.done = si + 1
         self.mem[hid] = (g, tag)
 
     def context(self, hid, question, q_date):

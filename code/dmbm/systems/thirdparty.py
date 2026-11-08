@@ -33,6 +33,8 @@ def vendor(pkg: str, root: str) -> None:
             urllib.request.urlretrieve(f"https://raw.githubusercontent.com/{repo}/{sha}/{sub}/{f}", d / f)
     if str(d.parent) not in sys.path:
         sys.path.insert(0, str(d.parent))
+    if pkg == "memoryos" and str(d) not in sys.path:      # its modules use top-level imports (`from utils import ...`);
+        sys.path.append(str(d))                          # appended, so `memoryos` stays the package, not memoryos.py
 
 
 def _env(url):
@@ -67,12 +69,13 @@ class Mem0(System):
                                                                  "embedding_model_dims": 384, "on_disk": True}},
                "history_db_path": str(base / "history.db")}
         m = Memory.from_config(cfg)
-        for s in sessions:
+        for si, s in enumerate(sessions):
             if self.out_of_time():
                 break
             msgs = [{"role": "user", "content": l} for l in _speaker_lines(s)]
             if msgs:
                 m.add(msgs, user_id=tag, metadata={"session_date": s.date, "session": s.session_id})
+            self.done = si + 1
         self.mem[hid] = (m, tag)
 
     def context(self, hid, question, q_date):
@@ -103,11 +106,16 @@ class AMem(System):
     def ingest(self, hid, sessions):
         ms = importlib.import_module("agentic_memory.memory_system")
         m = ms.AgenticMemorySystem(model_name="all-MiniLM-L6-v2", llm_backend="openai", llm_model=self.llm_model, api_key="local")
-        for s in sessions:
+        for si, s in enumerate(sessions):
             if self.out_of_time():
                 break
             for l in _speaker_lines(s):
+                if self.out_of_time():                   # per turn: one A-Mem note can take a minute
+                    break
                 m.add_note(l, time=s.date)
+            if self.truncated:
+                break
+            self.done = si + 1
         self.mem[hid] = m
 
     def context(self, hid, question, q_date):
@@ -137,10 +145,15 @@ class MemoryOS(System):
         shutil.rmtree(path, ignore_errors=True)
         m = mo.Memoryos(user_id=tag, openai_api_key="local", openai_base_url=self.llm_url, data_storage_path=str(path),
                         llm_model=self.llm_model, assistant_id=f"a_{tag}")
-        for s in sessions:
+        for si, s in enumerate(sessions):
             ts = _speaker_lines(s)
             for i in range(0, len(ts), 2):
+                if self.out_of_time():
+                    break
                 m.add_memory(user_input=ts[i], agent_response=ts[i + 1] if i + 1 < len(ts) else "", timestamp=s.date)
+            if self.truncated:
+                break
+            self.done = si + 1
             if self.out_of_time():
                 break
         try:

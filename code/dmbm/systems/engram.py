@@ -109,10 +109,13 @@ class Engram(System):
 
     def ingest(self, hid, sessions):
         recs = []                                    # (store, speaker, date, text)
-        for s in sessions:
+        for si, s in enumerate(sessions):
+            self.done = si                               # sessions before this one are complete
             if self.out_of_time():
                 break
             for t in s.turns:
+                if self.out_of_time():                   # checked per turn: a session can take minutes
+                    break
                 msg = f"{t.speaker}: {t.text}"
                 route = self._ask(ROUTER.format(message=msg))
                 if route.get("episodic"):
@@ -129,6 +132,10 @@ class Engram(System):
                         c = p.get("content")
                         c = "; ".join(map(str, c)) if isinstance(c, list) else str(c or "")
                         recs.append(("procedural", t.speaker, s.date, f"{p.get('title', '')}: {c}".strip(": ")))
+            if self.truncated:
+                break
+        else:
+            self.done = len(sessions)
         vec = self.enc().encode([r[3] for r in recs], batch_size=64, normalize_embeddings=True, convert_to_numpy=True) if recs else np.zeros((0, 384))
         self.mem[hid] = (recs, vec)
 

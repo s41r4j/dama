@@ -34,6 +34,11 @@ def count_llm():
         r = orig(self, *a, **kw)
         USAGE["llm_calls"] += 1
         USAGE["llm_seconds"] += time.time() - t
+        try:                                              # run 2: replies that ran to max_tokens (runaway JSON)
+            if r.choices[0].finish_reason == "length":
+                USAGE["length_stops"] += 1
+        except Exception:
+            pass
         u = getattr(r, "usage", None)
         if u is not None:
             USAGE["prompt_tokens"] += int(getattr(u, "prompt_tokens", 0) or 0)
@@ -52,6 +57,7 @@ class System:
     def __init__(self, llm_url: str | None = None, llm_model: str = "m", workdir: str = "/tmp/dmbm"):
         self.llm_url, self.llm_model, self.workdir = llm_url, llm_model, workdir
         self.deadline, self.truncated = None, False      # set per history by the runner
+        self.done = 0                                    # sessions fully ingested in the current history (prefix)
 
     def out_of_time(self) -> bool:
         """True once this history's share of the time-box is used: ingestion stops there (the memory is then partial,
