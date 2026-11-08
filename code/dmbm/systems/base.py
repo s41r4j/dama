@@ -18,20 +18,20 @@ _PATCHED = threading.Event()
 
 
 def count_llm():
-    """Counts every openai chat completion, forces temperature 0 and turns thinking off. Idempotent."""
+    """Counts every openai chat completion (sync and async: Graphiti uses AsyncOpenAI), forces temperature 0 and turns
+    thinking off. Idempotent."""
     if _PATCHED.is_set():
         return
     from openai.resources.chat import completions as cc
-    orig = cc.Completions.create
 
-    def create(self, *a, **kw):
+    def prep(kw):
         kw["temperature"] = 0
         kw.pop("top_p", None)
         eb = dict(kw.get("extra_body") or {})            # Qwen3/3.5 think by default; the libraries cannot say otherwise
         eb.setdefault("chat_template_kwargs", {"enable_thinking": False})
         kw["extra_body"] = eb
-        t = time.time()
-        r = orig(self, *a, **kw)
+
+    def record(r, t):
         USAGE["llm_calls"] += 1
         USAGE["llm_seconds"] += time.time() - t
         try:                                              # run 2: replies that ran to max_tokens (runaway JSON)
@@ -43,9 +43,25 @@ def count_llm():
         if u is not None:
             USAGE["prompt_tokens"] += int(getattr(u, "prompt_tokens", 0) or 0)
             USAGE["completion_tokens"] += int(getattr(u, "completion_tokens", 0) or 0)
+
+    orig, aorig = cc.Completions.create, cc.AsyncCompletions.create
+
+    def create(self, *a, **kw):
+        prep(kw)
+        t = time.time()
+        r = orig(self, *a, **kw)
+        record(r, t)
+        return r
+
+    async def acreate(self, *a, **kw):                   # run 3: Graphiti's calls were neither counted nor thinking-off
+        prep(kw)
+        t = time.time()
+        r = await aorig(self, *a, **kw)
+        record(r, t)
         return r
 
     cc.Completions.create = create
+    cc.AsyncCompletions.create = acreate
     _PATCHED.set()
 
 
