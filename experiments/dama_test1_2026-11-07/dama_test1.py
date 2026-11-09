@@ -49,6 +49,7 @@ B3.SMOKE = Cm.SMOKE = Bm.SMOKE = V.SMOKE = v0.SMOKE = V5.SMOKE = Cm.v1.SMOKE = S
 v0.TIME_LIMIT_H = 1.0 if SMOKE else 4.2
 V5.JUDGE_RESERVE_H = 0.2 if SMOKE else 0.4
 N_LOCO, N_ADV = (12, 3) if SMOKE else (250, 50)
+SET_NAME = "TEST"
 TAG = "test1"                                           # report / results file names (test2a, test2b reuse this file)
 log, OUT, D, STATE, R = v0.log, v0.OUT, v0.D, v0.STATE, V5.R
 H = V.H
@@ -228,7 +229,7 @@ def pick(order, cost, budget):
 def write_report():
     f = lambda x: "—" if x[0] is None else f"{x[0]:.1f} ({x[1]})"
     out = [f"# DAMA test confirmation, {TAG} ({time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}{', SMOKE' if SMOKE else ''})", "",
-           f"LoCoMo TEST (conversations {R['settings'].get('test', {}).get('conversations')}). Reader {V5.MODEL} (P4), judge {V5.JUDGE_ID}. Accuracy % (n).", "",
+           f"LoCoMo {SET_NAME} (conversations {R['settings'].get('test', {}).get('conversations', '0-3')}). Reader {V5.MODEL} (P4), judge {V5.JUDGE_ID}. Accuracy % (n).", "",
            "| arm | LoCoMo 1-4 | multi-hop | temporal | open-domain | single-hop | adversarial | all | reader input tokens | abstained 1-4 | empty |",
            "|---|---|---|---|---|---|---|---|---|---|---|"]
     for k, s in sorted(R["scores"].items(), key=lambda kv: -(kv[1]["locomo_1_4"][0] or 0)):

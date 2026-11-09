@@ -14,7 +14,7 @@ trap 'rm -rf "$tmp"' EXIT
     experiments/v2c_2026-10-30/dama_paper_v2c.py experiments/v3b_2026-11-01/dama_paper_v3b.py \
     experiments/dmbm1_2026-11-01/dama_dmbm1.py experiments/dama_v4_2026-11-02/dama_v4.py \
     experiments/dama_v4_2026-11-02/packets experiments/dama_v5_2026-11-03/dama_v5.py \
-    experiments/dama_v5_2026-11-03/packets experiments/dmbm3_2026-11-07/dama_dmbm3.py experiments/dama_test1_2026-11-07/dama_test1.py)
+    experiments/dama_v5_2026-11-03/packets experiments/dmbm3_2026-11-07/dama_dmbm3.py experiments/dama_test1_2026-11-07/dama_test1.py experiments/dama_v6_2026-11-08/dama_v6.py)
 cp "$root/code/kaggle/dataset/dataset-metadata.json" "$tmp/"
 "$kaggle" datasets version -p "$tmp" -m "$msg"
 sleep 30   # right after an upload, status can still report the previous version as "ready"
