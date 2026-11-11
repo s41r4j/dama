@@ -88,11 +88,19 @@ def main():
     G["settings"]["episodes_read"] = len(eps)
     G["histories"] = {"n": len(hist), "mean_turns": round(sum(len(h["turns"]) for h in hist) / max(1, len(hist)), 1),
                       "mean_sessions": round(sum(h["turns"][-1]["session"] for h in hist) / max(1, len(hist)), 1)}
-    leaked = guard.leaked([t["text"] for h in hist for t in h["turns"]])
-    G["leakage"] = {"history_lines_overlapping_locomo": len(leaked)}
+    texts = [t["text"] for h in hist for t in h["turns"]]
+    leaked = guard.leaked(texts)
+    G["leakage"] = {"history_lines": len(texts), "lines_copying_locomo": len(leaked), "examples": [texts[i][:200] for i in leaked[:8]],
+                    "lines_sharing_one_8_word_run": sum(guard.hits(t)[0] > 0 for t in texts)}
     log("histories:", G["histories"], "leakage:", G["leakage"])
-    if leaked:
+    save()
+    if len(leaked) > 0.001 * len(texts):
         raise ValueError("training histories overlap LoCoMo text")
+    drop = {texts[i] for i in leaked}                         # a rare copied line is blanked, so no question can cite it
+    for h in hist:
+        for t in h["turns"]:
+            if t["text"] in drop:
+                t["text"] = "(removed)"
     with open(M1 / "histories.jsonl", "w") as f:
         for h in hist:
             f.write(json.dumps(h) + "\n")

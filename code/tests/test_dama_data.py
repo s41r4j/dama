@@ -93,6 +93,8 @@ def test_guard_flags_copied_text_only():
     assert g.overlap("I think Caroline went to the LGBTQ support group yesterday and it was so powerful for her, truly.") > 0.2
     assert g.overlap("We bought a kayak last weekend and paddled across the whole lake before lunch, it was great fun.") == 0.0
     assert g.leaked(["short", bench[0]]) == [1]
+    stock = "Honestly it was so powerful for her and for the others, and then we all went home and cooked a big dinner together."
+    assert g.hits(stock)[0] >= 1 and g.leaked([stock]) == []          # one shared phrase is not a copy
     try:
         g.check([bench[0]]); raise AssertionError("check should raise")
     except ValueError:

@@ -62,26 +62,31 @@ def save_r():
     (OUT / "results_m0.json").write_text(json.dumps(R, indent=1, default=str))
 
 
+def pool_row(r, turns, question, qvec, evidence, pool_cap=None):
+    """The union pool of one question as a selector row: lines in date order, their packet cost, gold labels, and
+    `cap` (the lines the selector reads: best reciprocal-rank score first, up to `pool_cap` tokens)."""
+    idx, feats, _ = r.pool(question, qvec, HybridConfig(**{**r.cfg.__dict__, "features": "v2"}))
+    o = np.argsort(idx)                                      # date order: turns are stored in conversation order
+    idx, feats = idx[o], feats[o]
+    ev = set(evidence)
+    dia = [turns[int(i)]["dia"] for i in idx]
+    cost = [int(r.ntok[int(i)]) for i in idx]
+    cap, used = np.zeros(len(idx), dtype=bool), 0
+    for j in np.argsort(-feats[:, 2], kind="stable").tolist():
+        c = min(cost[j], LINE_CAP)
+        if used + c <= (pool_cap or POOL_CAP):
+            cap[j] = True; used += c
+    return {"question": question, "idx": [int(i) for i in idx], "dia": dia, "lines": [_ID.sub("", r.texts[int(i)]) for i in idx],
+            "cost": cost, "labels": [int(d in ev) for d in dia], "missing": len(ev - set(dia)), "cap": cap, "feats": feats,
+            "dense": feats[:, 0].astype(float), "rrf": feats[:, 2].astype(float)}
+
+
 def build_rows(dq):
     rows = []
     for q in dq:
         r, turns = V.reader_of(q)
-        idx, feats, _ = r.pool(q["question"], V.qvec_of(q), HybridConfig(**{**r.cfg.__dict__, "features": "v2"}))
-        o = np.argsort(idx)                                  # date order: turns are stored in conversation order
-        idx, feats = idx[o], feats[o]
-        ev = set(q["evidence"])
-        dia = [turns[int(i)]["dia"] for i in idx]
-        cost = [int(r.ntok[int(i)]) for i in idx]
-        cap, used = np.zeros(len(idx), dtype=bool), 0
-        for j in np.argsort(-feats[:, 2], kind="stable").tolist():
-            c = min(cost[j], LINE_CAP)
-            if used + c <= POOL_CAP:
-                cap[j] = True; used += c
         rows.append({"id": q["qid"], "bench": q["bench"], "kind": q.get("cat") if q["bench"] == "locomo" else q.get("type"),
-                     "fold": L.fold_of(q), "labelled": L.labelled(q), "question": q["question"], "idx": [int(i) for i in idx],
-                     "lines": [_ID.sub("", r.texts[int(i)]) for i in idx], "cost": cost, "labels": [int(d in ev) for d in dia],
-                     "missing": len(ev - set(dia)), "cap": cap, "feats": feats,
-                     "dense": feats[:, 0].astype(float), "rrf": feats[:, 2].astype(float)})
+                     "fold": L.fold_of(q), "labelled": L.labelled(q), **pool_row(r, turns, q["question"], V.qvec_of(q), q["evidence"])})
     return rows
 
 
@@ -170,9 +175,13 @@ def run_jobs(jobs):
     return done
 
 
-def train_args(name, train, score=None, save=False, minutes=FOLD_MINUTES):
-    a = ["--train", str(train), "--out", str(M0 / name), "--base", BASE, "--window", str(WINDOW), "--epochs", str(EPOCHS),
-         "--minutes", str(minutes)]
+def train_args(name, train, score=None, save=False, minutes=FOLD_MINUTES, epochs=None, init=None, extra=()):
+    a = ["--out", str(M0 / name), "--base", BASE, "--window", str(WINDOW), "--epochs", str(EPOCHS if epochs is None else epochs),
+         "--minutes", str(minutes), *extra]
+    if train:
+        a += ["--train", str(train)]
+    if init:
+        a += ["--init", str(init)]
     if score:
         a += ["--score", str(score)]
     if not save:
@@ -180,7 +189,7 @@ def train_args(name, train, score=None, save=False, minutes=FOLD_MINUTES):
     return a
 
 
-def read_scores(name, rows):
+def read_scores(name, rows, key="sel_oof", plus="sel_plus_prior"):
     path = M0 / name / "scores.jsonl"
     if not path.exists():
         return 0
@@ -192,13 +201,15 @@ def read_scores(name, rows):
         lo, hi = float(r["rrf"].min()), float(r["rrf"].max())
         full = -1.0 + (r["rrf"] - lo) / (hi - lo + 1e-9) * 1e-3          # lines beyond the cap: after every scored line
         full[keep] = np.asarray(s["scores"])
-        r["sel_oof"] = full
-        r["sel_plus_prior"] = np.where(r["cap"], full + 0.25 * r["prior_oof"], full)
+        r[key] = full
+        if plus:
+            r[plus] = np.where(r["cap"], full + 0.25 * r["prior_oof"], full)
         n += 1
     return n
 
 
-def tables(rows):
+def tables(rows, arms=None):
+    arms = arms or ARMS
     groups = {"locomo_1_4": lambda r: r["bench"] == "locomo" and r["labelled"],
               "locomo_multi_hop": lambda r: r["bench"] == "locomo" and r["kind"] == 1,
               "locomo_temporal": lambda r: r["bench"] == "locomo" and r["kind"] == 2,
@@ -208,7 +219,7 @@ def tables(rows):
     out = {}
     for g, f in groups.items():
         rs = [r for r in rows if f(r)]
-        out[g] = {a: coverage_table([r for r in rs if a in r], a, BUDGETS) for a in ARMS if any(a in r for r in rs)}
+        out[g] = {a: coverage_table([r for r in rs if a in r], a, BUDGETS) for a in arms if any(a in r for r in rs)}
     return out
 
 
