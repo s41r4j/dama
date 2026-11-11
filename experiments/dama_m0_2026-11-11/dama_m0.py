@@ -113,7 +113,8 @@ def ce_zero(rows):
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     tok = AutoTokenizer.from_pretrained(CE_ID)
-    m = AutoModelForSequenceClassification.from_pretrained(CE_ID, reference_compile=False).to(dev).eval()
+    from dama_model.selector import _config
+    m = AutoModelForSequenceClassification.from_pretrained(CE_ID, config=_config(CE_ID)).to(dev).eval()
     if dev == "cuda":
         m.half()
     t = time.time()
@@ -173,6 +174,25 @@ def run_jobs(jobs):
                 log(f"{name} finished rc={p.returncode} in {(time.time() - t) / 60:.1f} min", "" if p.returncode == 0 else tail)
                 del running[g]
     return done
+
+
+def preflight():
+    """Train and score the real base model on a few made-up rows before the 15-minute setup, so a library mismatch
+    fails in the first minutes (M0's first run lost its training jobs to one after the setup)."""
+    M0.mkdir(parents=True, exist_ok=True)
+    rows = [{"id": k, "question": f"Where did Ann put the key number {k}?",
+             "lines": [f"(1 May 2023) Ann: filler line {i} about the garden" for i in range(30)] + [f"(2 May 2023) Ann: I put key {k} under the mat"],
+             "labels": [0] * 30 + [1]} for k in range(8)]
+    with open(M0 / "preflight.jsonl", "w") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+    rc = run_jobs([("preflight", train_args("preflight", M0 / "preflight.jsonl", M0 / "preflight.jsonl", minutes=3, epochs=1))])
+    ok = rc.get("preflight") == 0 and (M0 / "preflight" / "scores.jsonl").exists()
+    R["train"]["preflight"] = {"ok": ok}
+    (M0 / "preflight.jsonl").unlink()
+    if not ok:
+        raise RuntimeError("selector preflight failed: " + (M0 / "preflight" / "stdout.log").read_text(errors="replace")[-1500:])
+    log("selector preflight ok")
 
 
 def train_args(name, train, score=None, save=False, minutes=FOLD_MINUTES, epochs=None, init=None, extra=()):
@@ -260,10 +280,10 @@ def dump_rows(rows):
 def main():
     log("environment", v0.environment())
     T.pip_install()
+    preflight()
     Cm.stage_setup()                                     # dev only
     if "v2c_setup" in STATE["errors"]:
         save_r(); return
-    M0.mkdir(parents=True, exist_ok=True)
     dq = V.dev_questions()
     if any(q["split"] != "dev" for q in dq):
         raise ValueError("non-dev question")

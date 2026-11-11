@@ -114,6 +114,8 @@ def info(name):
 def main():
     log("environment", v0.environment())
     T.pip_install()
+    find("qa.jsonl")                                     # fail now, not after the setup, if the generated data is not attached
+    M.preflight()
     Cm.stage_setup()                                     # dev only; also loads the encoders used for the pools
     if "v2c_setup" in STATE["errors"]:
         M.save_r(); return
@@ -133,8 +135,6 @@ def main():
     n_syn = M.sel_file(srows, M1 / "train_synth.jsonl", True)
     M.sel_file(rows, M1 / "dev_all.jsonl", False)
     R["train"]["synth"] = {"train_questions": n_syn}
-    # --- synth: generated data only; two halves of the time budget would waste a GPU, so GPU 1 trains a second seed
-    #     on the same data and the better one on generated held-out lines is NOT chosen on dev: `synth` is seed 13.
     rc = M.run_jobs([("synth", M.train_args("synth", M1 / "train_synth.jsonl", M1 / "dev_all.jsonl", save=True, minutes=SYNTH_MINUTES,
                                               epochs=SYNTH_EPOCHS))])
     R["train"]["synth"].update({"rc": rc.get("synth"), **info("synth")})

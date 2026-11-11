@@ -33,6 +33,17 @@ class SelectorConfig:
     dropout: float = 0.1
 
 
+def _config(path):
+    """The encoder's config with ModernBERT's self-compilation off: it would recompile for every new batch shape. Set on
+    the config, not passed as a keyword: transformers 5 rejects the keyword (M0's first run, 2026-11-11), and a config
+    without the field is left alone."""
+    from transformers import AutoConfig
+    c = AutoConfig.from_pretrained(path)
+    if hasattr(c, "reference_compile"):
+        c.reference_compile = False
+    return c
+
+
 def _ids(tok, texts):
     return tok(list(texts), add_special_tokens=False)["input_ids"] if texts else []
 
@@ -116,8 +127,7 @@ class SelectorModel:
     def from_base(cls, cfg: SelectorConfig | None = None, device=None):
         from transformers import AutoModel, AutoTokenizer
         cfg = cfg or SelectorConfig()
-        # reference_compile=False: ModernBERT would otherwise torch.compile itself and recompile for every new batch shape
-        enc = AutoModel.from_pretrained(cfg.base, reference_compile=False)
+        enc = AutoModel.from_pretrained(cfg.base, config=_config(cfg.base))
         return cls(AutoTokenizer.from_pretrained(cfg.base), SelectorNet(enc, enc.config.hidden_size, cfg.dropout), cfg, device)
 
     @classmethod
@@ -125,7 +135,7 @@ class SelectorModel:
         from transformers import AutoModel, AutoTokenizer
         d = Path(directory)
         cfg = SelectorConfig(**json.loads((d / "selector.json").read_text()))
-        enc = AutoModel.from_pretrained(d / "encoder", reference_compile=False)
+        enc = AutoModel.from_pretrained(d / "encoder", config=_config(d / "encoder"))
         net = SelectorNet(enc, enc.config.hidden_size, cfg.dropout)
         heads = torch.load(d / "heads.pt", map_location="cpu")
         net.line_head.load_state_dict(heads["line"]); net.win_head.load_state_dict(heads["win"])
