@@ -30,8 +30,8 @@ from dama_data.guard import Guard
 
 SMOKE = T.SMOKE
 log, OUT = v0.log, v0.OUT
-N_HIST = 3 if SMOKE else int(os.environ.get("DAMA_M1_HIST", "700"))
-PER_HISTORY = (2, 3) if SMOKE else (6, 10)
+N_HIST = 3 if SMOKE else int(os.environ.get("DAMA_M1_HIST", "450"))
+PER_HISTORY = (2, 3) if SMOKE else (10, 16)
 N_Q = 5
 SWAP_SHARE = 0.2
 MAX_NEW = 700
