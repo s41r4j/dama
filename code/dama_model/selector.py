@@ -90,9 +90,12 @@ class SelectorNet(nn.Module):
         super().__init__()
         self.encoder, self.drop = encoder, nn.Dropout(dropout)
         self.line_head, self.win_head = nn.Linear(hidden, 1), nn.Linear(hidden, 1)
+        self.amp = True               # fp16 on CUDA; set inside forward, because autocast is per thread (DataParallel)
 
     def forward(self, input_ids, attention_mask, line_of, n_slots: int):
-        h = self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state.float()   # (B, T, H)
+        with torch.autocast("cuda", dtype=torch.float16, enabled=self.amp and input_ids.is_cuda):
+            h = self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state
+        h = h.float()                                                                                    # (B, T, H)
         B, _, H = h.shape
         w = (line_of >= 0).unsqueeze(-1).float()
         idx = line_of.clamp(min=0).unsqueeze(-1)
@@ -162,9 +165,8 @@ class SelectorModel:
             n = max(1, batch_tokens // len(wins[order[i]]["ids"]))
             chunk = order[i:i + n]; i += n
             b = collate([wins[j] for j in chunk], self.tok.pad_token_id)
-            with torch.autocast("cuda", dtype=torch.float16, enabled=self.device.startswith("cuda")):
-                logits, _ = self.net(b["input_ids"].to(self.device), b["attention_mask"].to(self.device),
-                                     b["line_of"].to(self.device), b["mask"].shape[1])
+            logits, _ = self.net(b["input_ids"].to(self.device), b["attention_mask"].to(self.device),
+                                 b["line_of"].to(self.device), b["mask"].shape[1])
             p = torch.sigmoid(logits.float()).cpu().numpy()
             for row, j in enumerate(chunk):
                 out[owner[j]][wins[j]["lines"]] = p[row, :len(wins[j]["lines"])]

@@ -49,7 +49,7 @@ def batches(wins, batch_tokens, rng, neg_keep):
 
 
 def train(model: SelectorModel, rows, *, epochs=3.0, lr=3e-5, head_lr=1e-3, batch_tokens=8192, neg_keep=0.35, pos_weight=4.0,
-          warmup=0.1, minutes=None, seed=13, log=print):
+          warmup=0.1, minutes=None, seed=13, log=print, data_parallel=False):
     rng = random.Random(seed)
     torch.manual_seed(seed)
     wins = build_windows(model, rows)
@@ -57,6 +57,11 @@ def train(model: SelectorModel, rows, *, epochs=3.0, lr=3e-5, head_lr=1e-3, batc
     log(f"train: {len(rows)} questions, {len(wins)} windows ({n_pos} with evidence), "
         f"mean lines/window {np.mean([len(w['lines']) for w, _ in wins]):.1f}")
     net, dev = model.net, model.device
+    n_gpu = torch.cuda.device_count() if dev.startswith("cuda") else 0
+    fwd = net
+    if data_parallel and n_gpu > 1:              # one batch split over the GPUs; batch_tokens is per GPU
+        fwd, batch_tokens = torch.nn.DataParallel(net), batch_tokens * n_gpu
+        log(f"DataParallel over {n_gpu} GPUs, {batch_tokens} tokens per step")
     enc_params = list(net.encoder.parameters())
     opt = torch.optim.AdamW([{"params": enc_params, "lr": lr},
                              {"params": list(net.line_head.parameters()) + list(net.win_head.parameters()), "lr": head_lr}], weight_decay=0.01)
@@ -75,8 +80,7 @@ def train(model: SelectorModel, rows, *, epochs=3.0, lr=3e-5, head_lr=1e-3, batc
             log(f"time budget reached at step {step}/{total}"); break
         b = collate([wins[k][0] for k in idx], model.tok.pad_token_id, [wins[k][1] for k in idx])
         b = {k: v.to(dev) for k, v in b.items()}
-        with torch.autocast("cuda", dtype=torch.float16, enabled=use_amp):
-            logits, win = net(b["input_ids"], b["attention_mask"], b["line_of"], b["mask"].shape[1])
+        logits, win = fwd(b["input_ids"], b["attention_mask"], b["line_of"], b["mask"].shape[1])
         loss = selector_loss(logits.float(), win.float(), b["labels"], b["mask"], pos_weight=pos_weight)
         opt.zero_grad(set_to_none=True)
         scaler.scale(loss).backward()
@@ -100,6 +104,7 @@ def main(argv=None):
     ap.add_argument("--batch_tokens", type=int, default=8192); ap.add_argument("--neg_keep", type=float, default=0.35)
     ap.add_argument("--pos_weight", type=float, default=4.0); ap.add_argument("--minutes", type=float)
     ap.add_argument("--seed", type=int, default=13); ap.add_argument("--no_save", action="store_true")
+    ap.add_argument("--data_parallel", action="store_true")
     a = ap.parse_args(argv)
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     logf = open(out / "train.log", "a")
@@ -116,7 +121,7 @@ def main(argv=None):
     info = {}
     if a.train and a.epochs > 0:
         info = train(model, read_rows(a.train), epochs=a.epochs, lr=a.lr, batch_tokens=a.batch_tokens, neg_keep=a.neg_keep,
-                     pos_weight=a.pos_weight, minutes=a.minutes, seed=a.seed, log=log)
+                     pos_weight=a.pos_weight, minutes=a.minutes, seed=a.seed, log=log, data_parallel=a.data_parallel)
         if not a.no_save:
             model.save(out / "model")
     if a.score:

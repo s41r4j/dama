@@ -115,7 +115,7 @@ def main():
     log("environment", v0.environment())
     T.pip_install()
     find("qa.jsonl")                                     # fail now, not after the setup, if the generated data is not attached
-    M.preflight()
+    M.preflight(extra=("--data_parallel",))              # the two-GPU path the synth job uses
     Cm.stage_setup()                                     # dev only; also loads the encoders used for the pools
     if "v2c_setup" in STATE["errors"]:
         M.save_r(); return
@@ -136,7 +136,7 @@ def main():
     M.sel_file(rows, M1 / "dev_all.jsonl", False)
     R["train"]["synth"] = {"train_questions": n_syn}
     rc = M.run_jobs([("synth", M.train_args("synth", M1 / "train_synth.jsonl", M1 / "dev_all.jsonl", save=True, minutes=SYNTH_MINUTES,
-                                              epochs=SYNTH_EPOCHS))])
+                                              epochs=SYNTH_EPOCHS, extra=("--data_parallel", "--neg_keep", "0.25")))])
     R["train"]["synth"].update({"rc": rc.get("synth"), **info("synth")})
     R["train"]["synth"]["scored"] = M.read_scores("synth", rows, key="synth", plus="synth_plus_prior")
     report(rows)

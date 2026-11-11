@@ -149,9 +149,12 @@ def sel_file(rows, path, train):
 
 
 def run_jobs(jobs):
-    """jobs: [(name, argv)]. One process per GPU at a time (sequential on CPU). Returns {name: return code}."""
+    """jobs: [(name, argv)]. One process per GPU at a time (sequential on CPU). Returns {name: return code}.
+    A job whose argv has --data_parallel runs alone and sees every GPU."""
     import torch
     gpus = list(range(torch.cuda.device_count())) or [None]
+    if any("--data_parallel" in argv for _, argv in jobs):
+        gpus = [None]
     env0 = {**os.environ, "PYTHONPATH": L.code_path() + os.pathsep + os.environ.get("PYTHONPATH", ""), "TOKENIZERS_PARALLELISM": "false"}
     running, done, queue = {}, {}, list(jobs)
     while queue or running:
@@ -176,7 +179,7 @@ def run_jobs(jobs):
     return done
 
 
-def preflight():
+def preflight(extra=()):
     """Train and score the real base model on a few made-up rows before the 15-minute setup, so a library mismatch
     fails in the first minutes (M0's first run lost its training jobs to one after the setup)."""
     M0.mkdir(parents=True, exist_ok=True)
@@ -186,7 +189,7 @@ def preflight():
     with open(M0 / "preflight.jsonl", "w") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
-    rc = run_jobs([("preflight", train_args("preflight", M0 / "preflight.jsonl", M0 / "preflight.jsonl", minutes=3, epochs=1))])
+    rc = run_jobs([("preflight", train_args("preflight", M0 / "preflight.jsonl", M0 / "preflight.jsonl", minutes=3, epochs=1, extra=extra))])
     ok = rc.get("preflight") == 0 and (M0 / "preflight" / "scores.jsonl").exists()
     R["train"]["preflight"] = {"ok": ok}
     (M0 / "preflight.jsonl").unlink()
