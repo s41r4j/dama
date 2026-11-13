@@ -25,10 +25,15 @@ def read_rows(path):
     return [json.loads(l) for l in open(path) if l.strip()]
 
 
-def build_windows(model: SelectorModel, rows):
-    """[(window, labels)] for every row; labels follow the window's own line order."""
+def build_windows(model: SelectorModel, rows, line_neg_keep=None, rng=None):
+    """[(window, labels)] for every row; labels follow the window's own line order. line_neg_keep < 1 keeps each
+    no-evidence line with that probability before the windows are built (pointwise training: one window per line of
+    every pool does not fit in memory). Evidence lines are always kept."""
     out = []
     for r in rows:
+        if line_neg_keep is not None and line_neg_keep < 1:
+            keep = [i for i, y in enumerate(r["labels"]) if y or rng.random() < line_neg_keep]
+            r = {**r, "lines": [r["lines"][i] for i in keep], "labels": [r["labels"][i] for i in keep]}
         for w in encode_windows(model.tok, r["question"], r["lines"], model.cfg):
             out.append((w, [int(r["labels"][i]) for i in w["lines"]]))
     return out
@@ -49,10 +54,10 @@ def batches(wins, batch_tokens, rng, neg_keep):
 
 
 def train(model: SelectorModel, rows, *, epochs=3.0, lr=3e-5, head_lr=1e-3, batch_tokens=8192, neg_keep=0.35, pos_weight=4.0,
-          warmup=0.1, minutes=None, seed=13, log=print, data_parallel=False):
+          warmup=0.1, minutes=None, seed=13, log=print, data_parallel=False, line_neg_keep=None):
     rng = random.Random(seed)
     torch.manual_seed(seed)
-    wins = build_windows(model, rows)
+    wins = build_windows(model, rows, line_neg_keep, rng)
     n_pos = sum(any(y) for _, y in wins)
     log(f"train: {len(rows)} questions, {len(wins)} windows ({n_pos} with evidence), "
         f"mean lines/window {np.mean([len(w['lines']) for w, _ in wins]):.1f}")
@@ -105,6 +110,8 @@ def main(argv=None):
     ap.add_argument("--pos_weight", type=float, default=4.0); ap.add_argument("--minutes", type=float)
     ap.add_argument("--seed", type=int, default=13); ap.add_argument("--no_save", action="store_true")
     ap.add_argument("--data_parallel", action="store_true")
+    ap.add_argument("--max_lines", type=int, default=0, help="lines per window; 1 = pointwise twin (ablation M5)")
+    ap.add_argument("--line_neg_keep", type=float, help="keep each no-evidence line with this probability before windowing")
     a = ap.parse_args(argv)
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     logf = open(out / "train.log", "a")
@@ -116,12 +123,13 @@ def main(argv=None):
     if a.init:
         model = SelectorModel.load(a.init)
     else:
-        model = SelectorModel.from_base(SelectorConfig(base=a.base, window_tokens=a.window, max_line_tokens=a.max_line))
-    log("device", model.device, "base", a.init or a.base, "window", model.cfg.window_tokens)
+        model = SelectorModel.from_base(SelectorConfig(base=a.base, window_tokens=a.window, max_line_tokens=a.max_line, max_lines=a.max_lines))
+    log("device", model.device, "base", a.init or a.base, "window", model.cfg.window_tokens, "max_lines", model.cfg.max_lines)
     info = {}
     if a.train and a.epochs > 0:
         info = train(model, read_rows(a.train), epochs=a.epochs, lr=a.lr, batch_tokens=a.batch_tokens, neg_keep=a.neg_keep,
-                     pos_weight=a.pos_weight, minutes=a.minutes, seed=a.seed, log=log, data_parallel=a.data_parallel)
+                     pos_weight=a.pos_weight, minutes=a.minutes, seed=a.seed, log=log, data_parallel=a.data_parallel,
+                     line_neg_keep=a.line_neg_keep)
         if not a.no_save:
             model.save(out / "model")
     if a.score:

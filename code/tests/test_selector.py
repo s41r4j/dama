@@ -44,6 +44,32 @@ def test_every_line_is_in_exactly_one_window_and_windows_fit():
         assert w["ids"][0] == Tok.cls_token_id and max(w["line_of"]) == len(w["lines"]) - 1
 
 
+def test_max_lines_one_gives_one_window_per_line():
+    cfg = SelectorConfig(window_tokens=64, max_line_tokens=12, max_question_tokens=10, max_lines=1)
+    wins = encode_windows(Tok(), Q, LINES, cfg)
+    assert len(wins) == len(LINES) and [w["lines"] for w in wins] == [[i] for i in range(len(LINES))]
+    cfg3 = SelectorConfig(window_tokens=4096, max_line_tokens=12, max_question_tokens=10, max_lines=3)
+    assert [len(w["lines"]) for w in encode_windows(Tok(), Q, LINES, cfg3)] == [3] * 13 + [1]
+
+
+def test_line_neg_keep_drops_only_no_evidence_lines():
+    import random
+    m = model(window=64)
+    m.cfg.max_lines = 1
+    labels = [1 if i in (3, 17) else 0 for i in range(len(LINES))]
+    wins = T.build_windows(m, [{"question": Q, "lines": LINES, "labels": labels}], 0.25, random.Random(0))
+    ys = [y[0] for _, y in wins]
+    assert sum(ys) == 2 and 2 < len(wins) < len(LINES)
+    assert len(T.build_windows(m, [{"question": Q, "lines": LINES, "labels": labels}])) == len(LINES)
+
+
+def test_old_selector_json_without_max_lines_still_loads():
+    import json
+    from dataclasses import asdict
+    d = asdict(SelectorConfig()); d.pop("max_lines")
+    assert SelectorConfig(**json.loads(json.dumps(d))).max_lines == 0
+
+
 def test_long_line_is_truncated_not_dropped():
     cfg = SelectorConfig(window_tokens=40, max_line_tokens=500, max_question_tokens=10)
     wins = encode_windows(Tok(), Q, ["word " * 300, "short line"], cfg)

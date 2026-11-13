@@ -31,6 +31,7 @@ class SelectorConfig:
     max_line_tokens: int = 160
     max_question_tokens: int = 64
     dropout: float = 0.1
+    max_lines: int = 0          # most lines per window; 0 = as many as fit. 1 = pointwise (each line read alone)
 
 
 def _config(path):
@@ -59,7 +60,7 @@ def encode_windows(tok, question: str, lines, cfg: SelectorConfig) -> list[dict]
     wins, cur = [], None
     for gi, li in enumerate(_ids(tok, lines)):
         piece = [tok.sep_token_id] + li[:min(cfg.max_line_tokens, room - 1)]
-        if cur is None or len(cur["ids"]) + len(piece) > cfg.window_tokens:
+        if cur is None or len(cur["ids"]) + len(piece) > cfg.window_tokens or (cfg.max_lines and len(cur["lines"]) >= cfg.max_lines):
             cur = {"ids": list(head), "line_of": [-1] * len(head), "lines": []}
             wins.append(cur)
         cur["line_of"] += [len(cur["lines"])] * len(piece)
