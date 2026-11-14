@@ -398,6 +398,11 @@ def main():
     T.pip_install()
     convs, qs = load_data()
     by = {c["hid"]: c for c in convs}
+    global JUDGE_RESERVE_H
+    if not SMOKE:                       # dev run: ~1.9 s per row per judge + ~5 min to load each judge
+        n_rows = len(qs) * ((len(DAMA_ARMS) if ROLE in ("dama", "both") else 0) + (1 if ROLE in ("full", "both") else 0))
+        JUDGE_RESERVE_H = round(0.2 + 2 * n_rows * 1.9 / 3600, 2)
+    R["settings"]["judge_reserve_h"] = JUDGE_RESERVE_H
     ROWS = {}
     if ROLE in ("dama", "both"):
         mdir = selector_dir()                             # fail now if the selector is not attached
