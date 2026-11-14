@@ -91,6 +91,68 @@ def parse_questions(output: str, history, episode: int) -> list[dict]:
     return out
 
 
+# ------------------------------------------------------------------ user-assistant histories (WildChat, run M6)
+UA_KINDS = ("user_fact", "assistant_fact", "temporal", "multi")
+UA_PROMPT = """Below is one past conversation between a user and an AI assistant. Each line has a number, its date and its speaker.
+
+{lines}
+
+Months later the same user asks the assistant questions that test whether it remembers this conversation. Write {n}
+such questions. Rules:
+- Write them as the user would, in the first person: "I", "my", "me" for the user and "you" for the assistant.
+- Each question must be understandable on its own, without seeing the lines, and must name the topic (for example
+  "the cover letter for my nursing job", not "the letter").
+- Ask about concrete details: what the user said about themselves, their work, plans or preferences; or a specific
+  name, number, step, title, recommendation or fact the assistant gave.
+- Do not ask anything that general knowledge could answer without this conversation.
+- Kinds to write: {kinds}.
+  "user_fact": one line where the user states the answer.
+  "assistant_fact": one line where the assistant states the answer.
+  "temporal": a "when did I ..." question; the answer is the date of the line that holds the event.
+  "multi": the answer needs two or three lines.
+- "ev" lists the numbers of the lines needed to answer, and nothing else. At most 4 numbers.
+- "a" is a short answer (at most 15 words).
+
+Reply with only a JSON list, one object per question:
+[{{"kind": "assistant_fact", "q": "...", "a": "...", "ev": [3]}}, ...]"""
+_PERSON = re.compile(r"\b(I|my|me|mine|you|your|we|our)\b", re.I)
+
+
+def build_ua_prompt(history, episode: int, n: int = 4, kinds=("assistant_fact", "user_fact", "multi", "temporal")) -> str:
+    lines = "\n".join(f"[{k}] ({t['date']}) {t['speaker']}: {t['text']}" for k, t in episode_lines(history, episode))
+    return UA_PROMPT.format(lines=lines, n=n, kinds=", ".join(kinds[:n]))
+
+
+def parse_ua_questions(output: str, history, episode: int) -> list[dict]:
+    """parse_questions' rules for user-assistant questions: the speaker-name check becomes a first/second-person check."""
+    m = re.search(r"\[.*\]", output or "", flags=re.S)
+    if not m:
+        return []
+    try:
+        items = json.loads(m.group(0))
+    except Exception:
+        return []
+    by = dict(episode_lines(history, episode))
+    out, seen = [], set()
+    for it in items if isinstance(items, list) else []:
+        if not isinstance(it, dict):
+            continue
+        q, ans, kind, ev = str(it.get("q", "")).strip(), str(it.get("a", "")).strip(), str(it.get("kind", "")).strip().lower(), it.get("ev")
+        if kind not in UA_KINDS or not (12 <= len(q) <= 300) or not ans or not isinstance(ev, list) or not (1 <= len(ev) <= 4):
+            continue
+        try:
+            nums = sorted({int(x) for x in ev})
+        except Exception:
+            continue
+        if any(x not in by for x in nums) or q.lower() in seen or not _PERSON.search(q):
+            continue
+        if not (_content(q + " " + ans) & _content(" ".join(by[x]["text"] for x in nums))):
+            continue
+        seen.add(q.lower())
+        out.append({"kind": kind, "question": q, "answer": ans, "evidence": [by[x]["dia"] for x in nums]})
+    return out
+
+
 def swap_person(item, speakers):
     """The LoCoMo-style unanswerable twin: the other speaker's name in the question. None if the question names both
     speakers or neither."""
