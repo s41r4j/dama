@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Push one BEAM kernel: a copy of dama_beam.py with its CONFIG line set, plus kernel metadata.
+# Usage: push_beam.sh OWNER TAG ROLE SPEC LIMIT_H
+#   e.g. push_beam.sh anonymousus3r dev both dev 2.0
+#        push_beam.sh s41r4j f1 full "100K:2-19+500K:0-7" 7.8
+# For OWNER=anonymousus3r set KAGGLE_API_TOKEN=$(cat ~/.kaggle_alt/access_token). Role dama/both attaches the M1
+# training run (the frozen `synth` selector), which only anonymousus3r can see.
+set -euo pipefail
+owner="$1"; tag="$2"; role="$3"; spec="$4"; limit="$5"
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+k="$here/k_$tag"
+rm -rf "$k"; mkdir -p "$k"
+python3 - "$here/dama_beam.py" "$k/dama_beam.py" "$role" "$spec" "$limit" "$tag" <<'EOF'
+import sys
+src, dst, role, spec, limit, tag = sys.argv[1:]
+s = open(src).read()
+old = 'CONFIG = {"role": "dama", "spec": "dev", "limit_h": 2.0, "tag": "dev"}'
+assert s.count(old) == 1
+open(dst, "w").write(s.replace(old, f'CONFIG = {{"role": "{role}", "spec": "{spec}", "limit_h": {float(limit)}, "tag": "{tag}"}}'))
+EOF
+sources='[]'
+if [ "$role" != "full" ]; then sources='["anonymousus3r/dama-m1-train"]'; fi
+cat > "$k/kernel-metadata.json" <<EOF
+{
+  "id": "$owner/dama-beam-$tag",
+  "title": "DAMA BEAM $tag",
+  "code_file": "dama_beam.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_tpu": "false",
+  "enable_internet": "true",
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": ["$owner/dama-code"],
+  "competition_sources": [],
+  "kernel_sources": $sources,
+  "model_sources": []
+}
+EOF
+grep -n '^CONFIG' "$k/dama_beam.py"
+"$root/.venv/bin/kaggle" kernels push -p "$k" 2>&1 | grep -v outdated
