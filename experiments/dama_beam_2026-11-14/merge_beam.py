@@ -21,6 +21,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("dirs", nargs="+")
 ap.add_argument("--report")
 ap.add_argument("--include-dev", action="store_true")
+ap.add_argument("--comps", help='"arm:base:label;..." replaces the default comparisons (run ua: see README)')
 a = ap.parse_args()
 
 A = defaultdict(dict)                      # arm -> qid -> row
@@ -86,6 +87,8 @@ out += ["", "## Rules", ""]
 base = "full_context_32k"
 comps = [("m_sel500_sum", base, "rule 1, primary"), ("m_sel1500_sum", base, "secondary"), ("m_sel1500_sum", "dense1500_sum", "rule 3, selector value"),
          ("m_sel500_sum", "dense1500_sum", "reference"), ("dense1500_sum", base, "reference")]
+if a.comps:
+    comps = [tuple(c.split(":")) for c in a.comps.split(";") if c]
 out += ["| comparison | key | 95% | 97.5% |", "|---|---|---|---|"]
 R = {}
 for arm, b, why in comps:

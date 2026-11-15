@@ -52,7 +52,12 @@ log, OUT = v0.log, v0.OUT
 READER, PORT = V5.MODEL, 8015
 JUDGES = {"jq": "Qwen/Qwen2.5-7B-Instruct", "jl": "unsloth/Llama-3.1-8B-Instruct"}
 MAX_NEW, SUM_BUDGET, FC_TOKENS = 800, 1000, 32000
-DAMA_ARMS = [("m_sel500_sum", 500), ("m_sel1500_sum", 1500), ("dense1500_sum", 1500)]
+ARM_SPECS = {   # (arm, line scorer, line budget); every arm gets the same summary block. Reading order = list order.
+    "dama": [("m_sel500_sum", "synth", 500), ("m_sel1500_sum", "synth", 1500), ("dense1500_sum", "dense", 1500)],
+    # run ua (2026-11-15, BEAM's second use): the frozen synth re-read with this run's summaries next to synth_ua (M6)
+    "dama_ua": [("rr_synth500_sum", "synth", 500), ("ua500_sum", "synth_ua", 500), ("ua1500_sum", "synth_ua", 1500)]}
+DAMA_ARMS = [(a, b) for a, _, b in ARM_SPECS.get(CONFIG["role"], ARM_SPECS["dama"])]
+SCORERS = sorted({m for _, m, _ in ARM_SPECS.get(CONFIG["role"], ARM_SPECS["dama"])} - {"dense"})
 R = {"settings": {"config": CONFIG, "reader": READER, "judges": JUDGES, "beam_revision": BE.REVISION, "line_chars": BE.LINE_CHARS,
                   "session_chars": BE.SESSION_CHARS, "max_new": MAX_NEW}, "arms": {}, "stages": {}, "notes": [], "errors": {}}
 (OUT / "methods").mkdir(parents=True, exist_ok=True)
@@ -112,13 +117,30 @@ def render_lines(conv):
 
 
 # ---------------------------------------------------------------------------------------------------- dama packets
-def selector_dir():
-    hits = sorted(glob.glob("/kaggle/input/**/m0/synth/model/selector.json", recursive=True), key=len)
-    local = os.environ.get("DAMA_BEAM_SELECTOR")
+def selector_dir(name="synth"):
+    """The saved selector `name` (synth: M1's training run; synth_ua: M6's), from a kernel output (.../m0/<name>/model)
+    or the dataset s41r4j/dama-selectors (.../<name>/model)."""
+    local = os.environ.get(f"DAMA_BEAM_SELECTOR_{name.upper()}") or os.environ.get("DAMA_BEAM_SELECTOR")
+    hits = sorted(glob.glob(f"/kaggle/input/**/{name}/model/selector.json", recursive=True), key=len)
     p = Path(local) / "selector.json" if local else (Path(hits[0]) if hits else None)
     if p is None or not p.exists():
-        raise FileNotFoundError("the synth selector is not attached (kernel_sources: anonymousus3r/dama-m1-train)")
+        raise FileNotFoundError(f"the {name} selector is not attached")
     return p.parent
+
+
+def check_selectors():
+    """Load every selector this role needs and score a toy pool (fails in the first minutes, not after the pools)."""
+    from dama_model.selector import SelectorModel
+    out = {}
+    for name in SCORERS:
+        d = selector_dir(name)
+        m = SelectorModel.load(d, device="cpu")
+        s = m.score("Where did I put the spare key?", ["(1 May 2023) user: I put the spare key under the blue flowerpot",
+                                                       "(1 May 2023) assistant: Noted.", "(2 May 2023) user: we talked about pizza"])
+        out[name] = {"dir": str(d), "toy_scores": [round(float(x), 3) for x in s]}
+        del m
+    log("selectors:", out)
+    return out
 
 
 def dama_lines(convs, qs):
@@ -148,17 +170,21 @@ def dama_lines(convs, qs):
     t = time.time()
     M.M0.mkdir(parents=True, exist_ok=True)
     M.sel_file(rows, M.M0 / "beam_pools.jsonl", False)
-    rc = M.run_jobs([("score", M.train_args("score", None, M.M0 / "beam_pools.jsonl", epochs=0, init=selector_dir()))])
-    n = M.read_scores("score", rows, key="sel", plus=None)
+    jobs = [(f"score_{m}", M.train_args(f"score_{m}", None, M.M0 / "beam_pools.jsonl", epochs=0, init=selector_dir(m))) for m in SCORERS]
+    rc = M.run_jobs(jobs)                                  # one job per GPU
+    R["settings"]["selector"] = {}
+    for m in SCORERS:
+        n = M.read_scores(f"score_{m}", rows, key=f"sel_{m}", plus=None)
+        R["settings"]["selector"][m] = {"dir": str(selector_dir(m)), "rc": rc.get(f"score_{m}"), "scored": n, "of": len(rows)}
+        if n != len(rows):
+            raise RuntimeError(f"selector {m} scored {n} of {len(rows)} questions")
     (M.M0 / "beam_pools.jsonl").unlink()
-    R["settings"]["selector"] = {"rc": rc.get("score"), "scored": n, "of": len(rows)}
-    if n != len(rows):
-        raise RuntimeError(f"selector scored {n} of {len(rows)} questions")
     stage("selector", t)
+    spec = ARM_SPECS.get(ROLE, ARM_SPECS["dama"])
     out = {}
     for r in rows:
-        sel = {f"m_sel{b}_sum": sorted(int(r["idx"][i]) for i in pack(r["sel"], r["cost"], b)) for b in (500, 1500)}
-        out[r["id"]] = {**sel, "dense1500_sum": dense[r["id"]]}
+        out[r["id"]] = {arm: (dense[r["id"]] if m == "dense" else sorted(int(r["idx"][i]) for i in pack(r[f"sel_{m}"], r["cost"], b)))
+                        for arm, m, b in spec}
     return out
 
 
@@ -199,6 +225,7 @@ def dama_packets(convs, qs, lines, S):
     enc = lambda xs: RG.encoder().encode(xs, normalize_embeddings=True, batch_size=64)
     by = {c["hid"]: c for c in convs}
     P = defaultdict(dict)
+    P["_summaries"] = {}
     for hid, c in by.items():
         sl = S.get(hid, [])
         s_text = [f"[s:{k + 1}] ({d}) {s}" for k, (d, s) in enumerate(sl)]
@@ -209,6 +236,7 @@ def dama_packets(convs, qs, lines, S):
         text = render_lines(c)
         for q, v in zip(mine, qv):
             si = sorted(T.pick(sorted(range(len(s_text)), key=lambda i: -float(svec[i] @ v)), scost, SUM_BUDGET))
+            P["_summaries"][q["qid"]] = si
             for arm, _ in DAMA_ARMS:
                 P[arm][q["qid"]] = ("SESSION SUMMARIES (overviews of whole sessions, most related to the question; check details in the "
                                     "memory lines):\n" + "\n".join(s_text[i] for i in si) + "\n\nMEMORY LINES (exact words, by date):\n"
@@ -400,13 +428,12 @@ def main():
     by = {c["hid"]: c for c in convs}
     global JUDGE_RESERVE_H
     if not SMOKE:                       # dev run: ~1.9 s per row per judge + ~5 min to load each judge
-        n_rows = len(qs) * ((len(DAMA_ARMS) if ROLE in ("dama", "both") else 0) + (1 if ROLE in ("full", "both") else 0))
+        n_rows = len(qs) * ((len(DAMA_ARMS) if ROLE in ("dama", "both", "dama_ua") else 0) + (1 if ROLE in ("full", "both") else 0))
         JUDGE_RESERVE_H = round(0.2 + 2 * n_rows * 1.9 / 3600, 2)
     R["settings"]["judge_reserve_h"] = JUDGE_RESERVE_H
     ROWS = {}
-    if ROLE in ("dama", "both"):
-        mdir = selector_dir()                             # fail now if the selector is not attached
-        R["settings"]["selector_dir"] = str(mdir)
+    if ROLE in ("dama", "both", "dama_ua"):
+        R["settings"]["selectors"] = check_selectors()   # fail now if a selector is missing or does not load
         lines = dama_lines(convs, qs)
         P = None
         if vllm_ready():
@@ -419,9 +446,14 @@ def main():
                     srv.stop()
                 stage("summaries", t)
                 P = dama_packets(convs, qs, lines, S)
+                chosen = P.pop("_summaries")
+                with open(OUT / f"beam_{TAG}_summaries.jsonl", "w") as f:      # kept so later runs can reuse them
+                    for hid in sorted(S):
+                        f.write(json.dumps({"hid": hid, "summaries": S[hid]}) + "\n")
                 with open(OUT / f"beam_{TAG}_packets.jsonl", "w") as f:
                     for q in qs:
-                        f.write(json.dumps({"qid": q["qid"], "lines": lines[q["qid"]], "summaries": len(S.get(q["hid"], []))}) + "\n")
+                        f.write(json.dumps({"qid": q["qid"], "lines": lines[q["qid"]], "summaries": len(S.get(q["hid"], [])),
+                                            "chosen_summaries": chosen.get(q["qid"], [])}) + "\n")
             else:
                 R["errors"]["summaries"] = "reader did not serve"
         if P:

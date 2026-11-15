@@ -19,8 +19,11 @@ old = 'CONFIG = {"role": "dama", "spec": "dev", "limit_h": 2.0, "tag": "dev"}'
 assert s.count(old) == 1
 open(dst, "w").write(s.replace(old, f'CONFIG = {{"role": "{role}", "spec": "{spec}", "limit_h": {float(limit)}, "tag": "{tag}"}}'))
 EOF
+# Inputs: override with KSOURCES / DSOURCES (JSON lists). Defaults: role dama/both -> M1's training run (synth).
 sources='[]'
 if [ "$role" != "full" ]; then sources='["anonymousus3r/dama-m1-train"]'; fi
+sources="${KSOURCES:-$sources}"
+datasets="${DSOURCES:-[\"$owner/dama-code\"]}"
 cat > "$k/kernel-metadata.json" <<EOF
 {
   "id": "$owner/dama-beam-$tag",
@@ -33,7 +36,7 @@ cat > "$k/kernel-metadata.json" <<EOF
   "enable_tpu": "false",
   "enable_internet": "true",
   "machine_shape": "NvidiaTeslaT4",
-  "dataset_sources": ["$owner/dama-code"],
+  "dataset_sources": $datasets,
   "competition_sources": [],
   "kernel_sources": $sources,
   "model_sources": []
