@@ -30,7 +30,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-CONFIG = {"role": "dama", "spec": "dev", "limit_h": 2.0, "tag": "dev", "saved": ""}
+CONFIG = {"role": "dama", "spec": "dev", "limit_h": 2.0, "tag": "dev", "saved": "", "arms": ""}
 
 HERE = Path(globals().get("__file__", "dama_beam.py")).resolve().parent
 
@@ -49,7 +49,7 @@ from dama_model.metrics import pack
 from dmbm import beam as BE
 
 SMOKE = bool(os.environ.get("DAMA_BEAM_SMOKE")) or T.SMOKE
-for k in ("role", "spec", "limit_h", "tag", "saved"):
+for k in ("role", "spec", "limit_h", "tag", "saved", "arms"):
     if os.environ.get(f"DAMA_BEAM_{k.upper()}"):
         CONFIG[k] = type(CONFIG[k])(os.environ[f"DAMA_BEAM_{k.upper()}"])
 ROLE, SPEC, TAG = CONFIG["role"], CONFIG["spec"], CONFIG["tag"]
@@ -71,7 +71,15 @@ DIAG_ARMS = [   # (arm, lines: "saved:<arm>" | "gold" | "dense" | None, summarie
     ("ua1500_nosum", "saved:ua1500_sum", None),           # fixsum minus this: what summaries add at all
     ("gold1500_fixsum", "gold", "fixed"),                 # retrieval ceiling at the same budget (evidence questions only)
     ("dense1500_fixsum", "dense", "fixed"),               # the selector-vs-dense result, re-measured with real summaries
-    ("sum_only", None, "fixed")]                          # summaries alone; read last, dropped first by the time limit
+    ("sum_only", None, "fixed"),                          # summaries alone; read last, dropped first by the time limit
+    ("gold1500_nosum", "gold", None),                     # run B, lines-only branch (README "Run B")
+    ("dense1500_nosum", "dense", None)]
+DIAG_DEFAULT = ["rr_ua1500_junk", "ua1500_fixsum", "ua1500_nosum", "gold1500_fixsum", "dense1500_fixsum", "sum_only"]   # run A
+if CONFIG["role"] == "diag":                                # CONFIG["arms"]: comma list, kept in DIAG_ARMS order
+    _want = [a for a in CONFIG["arms"].split(",") if a] or DIAG_DEFAULT
+    if set(_want) - {a for a, _, _ in DIAG_ARMS}:
+        raise ValueError(f"unknown arms {set(_want) - {a for a, _, _ in DIAG_ARMS}}")
+    DIAG_ARMS = [x for x in DIAG_ARMS if x[0] in _want]
 DAMA_ARMS = ([(a, 0) for a, _, _ in DIAG_ARMS] if CONFIG["role"] == "diag" else
              [(a, b) for a, _, b in ARM_SPECS.get(CONFIG["role"], ARM_SPECS["dama"])])
 SCORERS = sorted({m for _, m, _ in ARM_SPECS.get(CONFIG["role"], ARM_SPECS["dama"])} - {"dense"})
@@ -244,8 +252,12 @@ def summaries(convs):
     for (hid, k, date, _), s in zip(jobs, outs):
         if s:
             S[hid].append((k, date, s))
-    R["settings"]["summaries"] = {"sessions": len(jobs), "written": sum(len(v) for v in S.values()), "via": "B3.Cli",
-                                  "reasoning_like": sum(BE.looks_like_reasoning(o) for o in outs)}
+    written, bad = sum(len(v) for v in S.values()), sum(map(BE.looks_like_reasoning, outs))
+    R["settings"]["summaries"] = {"sessions": len(jobs), "written": written, "via": "B3.Cli", "reasoning_like": bad,
+                                  "failed_requests": getattr(cli, "failed", None)}
+    if written < 0.98 * len(jobs) or bad > 0.02 * len(jobs):           # B3.Cli returns "" after 3 failed attempts
+        save()
+        raise RuntimeError(f"summary stage: {written} of {len(jobs)} written, {bad} look like reasoning")
     return {h: [(d, s) for _, d, s in sorted(v)] for h, v in S.items()}
 
 
@@ -546,34 +558,42 @@ def run_diag(convs, qs):
     """Run A. Order: saved inputs and the exact-re-read check (minutes), selector pass (identity check, diagnostics),
     fixed summaries, packets, reading in DIAG_ARMS order. Judging happens in main()."""
     pk, junk, saved_rows = saved_inputs(convs, qs)
+    arms = [a for a, _, _ in DIAG_ARMS]
+    R["settings"]["diag_arms"] = arms
     empty = {q["qid"]: [] for q in qs}
-    P0, _ = diag_packets(convs, qs, pk, junk, {}, empty, empty)
-    mism = [k for k, v in P0["rr_ua1500_junk"].items() if L.ntok(v) != saved_rows[k]["context_tokens"]]
-    R["checks"]["junk_packet_tokens"] = {"mismatch": len(mism), "of": len(P0["rr_ua1500_junk"]), "examples": mism[:5]}
-    log("junk packet check:", R["checks"]["junk_packet_tokens"]); save()
-    if mism:
-        raise RuntimeError(f"the junk re-read is not exact: {len(mism)} packets differ from run {CONFIG['saved']}")
+    if "rr_ua1500_junk" in arms:
+        P0, _ = diag_packets(convs, qs, pk, junk, {}, empty, empty)
+        mism = [k for k, v in P0["rr_ua1500_junk"].items() if L.ntok(v) != saved_rows[k]["context_tokens"]]
+        R["checks"]["junk_packet_tokens"] = {"mismatch": len(mism), "of": len(P0["rr_ua1500_junk"]), "examples": mism[:5]}
+        log("junk packet check:", R["checks"]["junk_packet_tokens"]); save()
+        if mism:
+            raise RuntimeError(f"the junk re-read is not exact: {len(mism)} packets differ from run {CONFIG['saved']}")
     R["settings"]["selectors"] = check_selectors()
     lines = dama_lines(convs, qs)
     R["checks"]["ua1500_lines_identical"] = {"same": sum(lines[k]["ua1500_sum"] == pk[k]["lines"]["ua1500_sum"] for k in lines), "of": len(lines)}
     log("selector identity:", R["checks"]["ua1500_lines_identical"]); save()
     if not vllm_ready():
         R["errors"]["vllm"] = "install failed"; return {}
-    t = time.time()
-    srv = B3.Srv(READER, "0,1", PORT, max_len=V5.MAX_LEN, util=0.92, max_seqs=64)
-    if not srv.start():
-        R["errors"]["summaries"] = "reader did not serve"; return {}
-    try:
-        S = summaries(convs)
-    finally:
-        srv.stop()
-    stage("summaries", t)
-    write_summaries(S)
-    chosen = choose_summaries(convs, qs, S)
+    S, chosen = {}, {q["qid"]: [] for q in qs}
+    if any(sk == "fixed" for _, _, sk in DIAG_ARMS):
+        t = time.time()
+        srv = B3.Srv(READER, "0,1", PORT, max_len=V5.MAX_LEN, util=0.92, max_seqs=64)
+        if not srv.start():
+            R["errors"]["summaries"] = "reader did not serve"; return {}
+        try:
+            S = summaries(convs)
+        finally:
+            srv.stop()
+        stage("summaries", t)
+        write_summaries(S)
+        chosen = choose_summaries(convs, qs, S)
+    else:
+        R["notes"].append("no arm uses new summaries: summary stage skipped")
     P, LINES = diag_packets(convs, qs, pk, junk, S, chosen, {k: v["dense1500_sum"] for k, v in lines.items()})
     write_packets(qs, {k: {a: LINES[a].get(k) for a, _, _ in DIAG_ARMS} for k in lines}, S, chosen)
-    R["checks"]["gold"] = {"questions": len(P["gold1500_fixsum"]), "cut_at_cap": sum(bool(d.get("gold_cut")) for d in DIAG.values())}
-    ROWS = read_all(P, qs, [a for a, _, _ in DIAG_ARMS], conc=48)
+    R["checks"]["gold"] = {"questions": max([len(P[a]) for a in arms if a.startswith("gold")] or [0]),
+                           "cut_at_cap": sum(bool(d.get("gold_cut")) for d in DIAG.values())}
+    ROWS = read_all(P, qs, arms, conc=48)
     by, Q = {c["hid"]: c for c in convs}, {q["qid"]: q for q in qs}
     for arm, rows in ROWS.items():
         for r in rows:
@@ -581,8 +601,20 @@ def run_diag(convs, qs):
     return ROWS
 
 
+def drop_imported_cache():
+    """v0.Cache imports every /kaggle/input/**/llm_cache.sqlite at start. Run A attaches run ua100's output, whose
+    cache would answer the exact re-read from disk and make its noise floor zero by construction; no BEAM run should
+    reuse calls silently, so the imported rows are deleted (and counted)."""
+    n = v0.CACHE.db.execute("SELECT COUNT(*) FROM llm").fetchone()[0]
+    if n:
+        v0.CACHE.db.execute("DELETE FROM llm"); v0.CACHE.db.commit()
+    R["checks"]["llm_cache_rows_dropped"] = n
+    log("LLM cache rows dropped at start:", n)
+
+
 def main():
     log("environment", v0.environment(), "config", CONFIG)
+    drop_imported_cache()
     T.pip_install()
     convs, qs = load_data()
     by = {c["hid"]: c for c in convs}
