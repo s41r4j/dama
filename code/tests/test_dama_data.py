@@ -175,3 +175,31 @@ def test_expand_evidence_labels_identical_copies_and_flags_other_dates():
     assert T.expand_evidence(h, ["D1:1"]) == ["D1:1", "D2:1"]
     assert T.expand_evidence(h, ["D1:2"]) == ["D1:2"]                    # short lines are not expanded
     assert T.date_ambiguous(h, ["D1:1"]) and not T.date_ambiguous(h, ["D1:2"])
+
+
+# ------------------------------------------------------------------ question-level negatives (2026-11-17)
+from dama_data import negatives as N
+
+
+def _pool(rid, n=6, ev=(2,)):
+    return {"id": rid, "question": f"Where is the key? ({rid})", "dia": [f"D1:{i}" for i in range(n)], "lines": [f"line {i} of {rid}" for i in range(n)],
+            "rrf": [1.0 / (i + 1) for i in range(n)], "cost": [10] * n, "labels": [int(i in ev) for i in range(n)]}
+
+
+def test_evidence_removed_drops_evidence_and_copies_and_labels_nothing():
+    r = _pool("h1:q1")
+    n = N.evidence_removed(r, ["D1:2", "D1:4"])
+    assert n["lines"] == ["line 0 of h1:q1", "line 1 of h1:q1", "line 3 of h1:q1", "line 5 of h1:q1"] and set(n["labels"]) == {0}
+    assert n["neg_kind"] == "evidence_removed" and n["id"] == "h1:q1:absent"
+    assert N.evidence_removed(r, ["D9:9"]) is None                # evidence not in the pool: not a negative
+
+
+def test_cross_history_and_sampling_never_pair_a_history_with_itself():
+    rows = [_pool(f"h{h}:q{k}") for h in range(3) for k in range(10)]
+    negs = N.sample_negatives(rows, {r["id"]: ["D1:2"] for r in rows}, share=1.0)
+    assert len(negs) == 30 and {n["neg_kind"] for n in negs} == {"evidence_removed", "cross_history"}
+    for n in negs:
+        assert set(n["labels"]) == {0}
+        if n["neg_kind"] == "cross_history":
+            own, other = n["id"].split(":x:")
+            assert own.split(":")[0] != other.split(":")[0] and all(other in x for x in n["lines"])

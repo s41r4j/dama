@@ -1,4 +1,5 @@
 """Unit tests for the DAMA-M selector (tiny random encoder, fake tokenizer; no downloads). Run: python tests/test_selector.py"""
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -173,3 +174,16 @@ def test_fit_schedule_shrinks_the_plan_to_the_budget():
     info = T.train(model(window=128), rows, epochs=30, minutes=60.0, batch_tokens=256, fit_schedule=True, probe_steps=3, log=slow)
     assert info["schedule_steps"] <= info["planned_steps"] and info["steps"] == info["schedule_steps"]
     assert any("fit_schedule:" in str(x) for x in seen)
+
+
+def test_save_writes_safetensors_heads_and_provenance_and_old_saves_still_load():
+    m = model(window=128)
+    with tempfile.TemporaryDirectory() as d:
+        m.save(d, provenance={"rows": 3})
+        assert (Path(d) / "heads.safetensors").exists() and (Path(d) / "heads.pt").exists()
+        assert json.loads((Path(d) / "provenance.json").read_text()) == {"rows": 3}
+        from dama_model.selector import _heads
+        a = _heads(Path(d), "line")
+        (Path(d) / "heads.safetensors").unlink()                       # an older save: heads.pt only
+        b = _heads(Path(d), "line")
+        assert set(a) == set(b) and all(torch.equal(a[k], b[k]) for k in a)

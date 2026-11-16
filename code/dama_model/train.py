@@ -158,7 +158,14 @@ def main(argv=None):
                      pos_weight=a.pos_weight, minutes=a.minutes, seed=a.seed, log=log, data_parallel=a.data_parallel,
                      line_neg_keep=a.line_neg_keep, fit_schedule=a.fit_schedule)
         if not a.no_save:
-            model.save(out / "model")
+            import hashlib
+            h = hashlib.sha256()
+            with open(a.train, "rb") as f:
+                for b in iter(lambda: f.read(1 << 20), b""):
+                    h.update(b)
+            prov = {"train_file": a.train, "train_sha256": h.hexdigest(),
+                    "init": a.init or a.base, "args": vars(a), "result": info, "saved": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}
+            model.save(out / "model", provenance=prov)
     if a.score:
         rows = read_rows(a.score)
         t = time.time()

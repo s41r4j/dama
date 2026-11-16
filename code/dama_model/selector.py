@@ -120,6 +120,15 @@ def selector_loss(line_logits, win_logit, labels, mask, pos_weight: float = 4.0,
     return loss
 
 
+def _heads(d: Path, head: str) -> dict:
+    """One head's weights without unpickling: heads.safetensors, else heads.pt with weights_only (older saves)."""
+    if (d / "heads.safetensors").exists():
+        from safetensors.torch import load_file
+        w = load_file(str(d / "heads.safetensors"))
+        return {k.split(".", 1)[1]: v for k, v in w.items() if k.startswith(head + ".")}
+    return torch.load(d / "heads.pt", map_location="cpu", weights_only=True)[head]
+
+
 class SelectorModel:
     """Tokenizer + network + config. score() returns one keep-probability per pool line."""
     def __init__(self, tok, net: SelectorNet, cfg: SelectorConfig, device: str | None = None):
@@ -141,15 +150,21 @@ class SelectorModel:
         cfg = SelectorConfig(**json.loads((d / "selector.json").read_text()))
         enc = AutoModel.from_pretrained(d / "encoder", config=_config(d / "encoder"))
         net = SelectorNet(enc, enc.config.hidden_size, cfg.dropout)
-        heads = torch.load(d / "heads.pt", map_location="cpu")
-        net.line_head.load_state_dict(heads["line"]); net.win_head.load_state_dict(heads["win"])
+        net.line_head.load_state_dict(_heads(d, "line")); net.win_head.load_state_dict(_heads(d, "win"))
         return cls(AutoTokenizer.from_pretrained(d / "encoder"), net, cfg, device)
 
-    def save(self, directory):
+    def save(self, directory, provenance: dict | None = None):
+        """encoder/ + heads (safetensors, and heads.pt for loaders older than 2026-11-17) + selector.json, and
+        provenance.json if given (training data counts, recipe, code version, licences of the data)."""
         d = Path(directory); d.mkdir(parents=True, exist_ok=True)
         self.net.encoder.save_pretrained(d / "encoder"); self.tok.save_pretrained(d / "encoder")
-        torch.save({"line": self.net.line_head.state_dict(), "win": self.net.win_head.state_dict()}, d / "heads.pt")
+        heads = {"line": self.net.line_head.state_dict(), "win": self.net.win_head.state_dict()}
+        torch.save(heads, d / "heads.pt")
+        from safetensors.torch import save_file
+        save_file({f"{h}.{k}": v.contiguous() for h, sd in heads.items() for k, v in sd.items()}, str(d / "heads.safetensors"))
         (d / "selector.json").write_text(json.dumps(asdict(self.cfg), indent=1))
+        if provenance is not None:
+            (d / "provenance.json").write_text(json.dumps(provenance, indent=1, default=str))
 
     @torch.no_grad()
     def score_many(self, items, batch_tokens: int = 16384, with_window: bool = False):
