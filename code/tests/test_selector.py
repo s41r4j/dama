@@ -157,6 +157,8 @@ if __name__ == "__main__":
 def test_window_probability_and_fit_steps():
     from dama_model.train import fit_steps
     assert fit_steps(8163, 170, 1.29) == int(0.97 * 170 * 60 / 1.29) and fit_steps(100, 170, 0.01) == 100 and fit_steps(10, 0.001, 5) == 1
+    assert fit_steps(9000, 190, 1.29, done=250, elapsed_s=400) == 250 + int(0.97 * (190 * 60 - 400) / 1.29)
+    assert fit_steps(9000, 1, 1.29, done=250, elapsed_s=400) == 251                       # budget already spent
     m = model()
     items = [(Q, LINES), ("Other question here?", LINES[:5])]
     s, w = m.score_many(items, with_window=True)

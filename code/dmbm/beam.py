@@ -158,14 +158,21 @@ def summary_sessions(conv: dict, limit: int = SESSION_CHARS) -> list[tuple[str, 
     return [(f"{conv['hid']}:s{k}", s[0]["date"], [(m["role"], m["text"]) for m in s]) for k, s in enumerate(out)]
 
 
-_REASONING = re.compile(r"^\s*(?:<think>|thinking process|thinking output|here'?s a thinking process|\*\*thinking|okay,? (?:so |let me|the user)"
-                        r"|let me |the user (?:wants|is asking)|1\.\s+\*\*analy[sz]e)", re.I)
+_TRACE = re.compile(r"^\s*(?:<think>|thinking process|thinking output|here'?s a thinking process)", re.I)
+_REASONING = re.compile(r"^\s*(?:\*\*thinking|okay,? (?:so |let me|the user)|let me |the user (?:wants|is asking)|1\.\s+\*\*analy[sz]e)", re.I)
+
+
+def is_thinking_trace(text: str) -> bool:
+    """The unambiguous signature of a thinking trace in place of an answer (audit 2026-11-16: every BEAM summary of
+    runs d100 / d500 / ua100 / ua500 began "Thinking Process: 1. **Analyze the Request:** ..."). Used to stop a run."""
+    t = text or ""
+    return bool(_TRACE.search(t)) or "**Analyze the Request" in t[:400]
 
 
 def looks_like_reasoning(text: str) -> bool:
-    """True if a model reply starts like a thinking trace instead of the answer (audit 2026-11-16: every BEAM summary
-    of runs d100 / d500 / ua100 / ua500 began "Thinking Process: 1. **Analyze the Request:** ...")."""
-    return bool(_REASONING.search(text or "")) or "**Analyze the Request" in (text or "")[:400]
+    """is_thinking_trace, or a broader opening ("Let me", "The user wants", ...) that a real summary of a
+    user-assistant chat can also start with. Only counted and logged, never used to stop a run."""
+    return is_thinking_trace(text) or bool(_REASONING.search(text or ""))
 
 
 def window(lines: list[str], max_tokens: int, count) -> list[str]:

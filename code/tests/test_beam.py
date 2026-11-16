@@ -114,3 +114,7 @@ def test_reasoning_traces_are_caught_and_summaries_are_not():
             "The user, a producer, secured 5 interviews between April 25 and May 1, 2024.", ""]
     assert all(B.looks_like_reasoning(x) for x in bad)
     assert not any(B.looks_like_reasoning(x) for x in good)
+    assert all(B.is_thinking_trace(x) for x in bad[:3] + bad[4:])
+    assert not B.is_thinking_trace("Okay, let me summarize this session.")            # broad pattern only
+    assert not B.is_thinking_trace("The user wants a UK resume and prefers an ATS-specific style; on 3 March 2024 ...")
+    assert not any(B.is_thinking_trace(x) for x in good)

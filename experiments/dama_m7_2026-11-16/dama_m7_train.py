@@ -38,7 +38,7 @@ from dama_data import teacher as TE
 SMOKE = T.SMOKE
 log, OUT, DIR = v0.log, v0.OUT, M.M0
 TIME_LIMIT_H = 0.6 if SMOKE else float(os.environ.get("DAMA_M7_LIMIT_H", "5.5"))
-UA_MINUTES = 3 if SMOKE else 165
+UA_MINUTES = 3 if SMOKE else 190     # M6's pace (7,887 steps in 170 min) needs ~180 min for the whole pass
 ARMS = ["prior_oof", "synth_ua", "synth_ua2"]
 T0 = time.time()
 R["settings"].update({"run": "m7", "ua_minutes": UA_MINUTES, "fit_schedule": True, "labels": "expand_evidence(min_chars=40)",

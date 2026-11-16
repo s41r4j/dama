@@ -241,23 +241,25 @@ def summaries(convs):
     clean = lambda part: [re.sub(r"<think>.*?</think>", "", o or "", flags=re.S).strip() for o in part]
     GUARD_N = min(48, len(jobs))
     outs = clean(cli(msgs[:GUARD_N], max_new=220)[0])
-    bad, empty = sum(map(BE.looks_like_reasoning, outs)), sum(not o for o in outs)
-    R["checks"]["summary_guard"] = {"checked": len(outs), "reasoning": bad, "empty": empty, "samples": [o[:400] for o in outs[:3]]}
+    bad, empty = sum(map(BE.is_thinking_trace, outs)), sum(not o for o in outs)
+    R["checks"]["summary_guard"] = {"checked": len(outs), "thinking_traces": bad, "broad_reasoning_like": sum(map(BE.looks_like_reasoning, outs)),
+                                    "empty": empty, "samples": [o[:400] for o in outs[:3]]}
     log("summary guard:", R["checks"]["summary_guard"]); save()
     if bad > 0.05 * len(outs) or empty > 0.05 * len(outs):
-        raise RuntimeError(f"summaries look wrong ({bad} reasoning, {empty} empty of {len(outs)}); see checks.summary_guard")
+        raise RuntimeError(f"summaries look wrong ({bad} thinking traces, {empty} empty of {len(outs)}); see checks.summary_guard")
     for k in range(GUARD_N, len(jobs), 512):
         outs += clean(cli(msgs[k:k + 512], max_new=220)[0])
     S = defaultdict(list)
     for (hid, k, date, _), s in zip(jobs, outs):
         if s:
             S[hid].append((k, date, s))
-    written, bad = sum(len(v) for v in S.values()), sum(map(BE.looks_like_reasoning, outs))
-    R["settings"]["summaries"] = {"sessions": len(jobs), "written": written, "via": "B3.Cli", "reasoning_like": bad,
-                                  "failed_requests": getattr(cli, "failed", None)}
+    written, bad = sum(len(v) for v in S.values()), sum(map(BE.is_thinking_trace, outs))
+    R["settings"]["summaries"] = {"sessions": len(jobs), "written": written, "via": "B3.Cli", "thinking_traces": bad,
+                                  "broad_reasoning_like": sum(map(BE.looks_like_reasoning, outs)), "failed_requests": getattr(cli, "failed", None)}
     if written < 0.98 * len(jobs) or bad > 0.02 * len(jobs):           # B3.Cli returns "" after 3 failed attempts
-        save()
-        raise RuntimeError(f"summary stage: {written} of {len(jobs)} written, {bad} look like reasoning")
+        S0 = {h: [(d, x) for _, d, x in sorted(v)] for h, v in S.items()}
+        write_summaries(S0); save()                                     # kept for inspection before stopping
+        raise RuntimeError(f"summary stage: {written} of {len(jobs)} written, {bad} thinking traces")
     return {h: [(d, s) for _, d, s in sorted(v)] for h, v in S.items()}
 
 

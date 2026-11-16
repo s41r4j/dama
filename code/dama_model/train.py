@@ -53,16 +53,19 @@ def batches(wins, batch_tokens, rng, neg_keep):
     return out
 
 
-def fit_steps(total: int, minutes: float, sec_per_step: float, margin: float = 0.97) -> int:
-    """Steps that fit in `minutes` at the measured pace (at least 1, at most `total`)."""
-    return max(1, min(total, int(margin * minutes * 60 / max(sec_per_step, 1e-9))))
+def fit_steps(total: int, minutes: float, sec_per_step: float, margin: float = 0.97, done: int = 0, elapsed_s: float = 0.0) -> int:
+    """Total steps that fit in `minutes`: `done` steps after `elapsed_s` seconds, then the measured pace on what is
+    left (at least done + 1, at most `total`)."""
+    left = max(0.0, minutes * 60 - elapsed_s)
+    return max(done + 1, min(total, done + int(margin * left / max(sec_per_step, 1e-9))))
 
 
 def train(model: SelectorModel, rows, *, epochs=3.0, lr=3e-5, head_lr=1e-3, batch_tokens=8192, neg_keep=0.35, pos_weight=4.0,
-          warmup=0.1, minutes=None, seed=13, log=print, data_parallel=False, line_neg_keep=None, fit_schedule=False, probe_steps=50):
+          warmup=0.1, minutes=None, seed=13, log=print, data_parallel=False, line_neg_keep=None, fit_schedule=False, probe_steps=250):
     """fit_schedule (with minutes): after `probe_steps` steps, shrink the plan to the steps that fit in the time budget,
     so the learning-rate schedule finishes its decay instead of being cut by the clock (M6's `synth_ua` stopped at
-    7,887 of 8,163 steps). Off by default: the frozen selectors were trained without it."""
+    7,887 of 8,163 steps). The pace is measured from step probe_steps // 5 on (start-up excluded). Off by default:
+    the frozen selectors were trained without it."""
     rng = random.Random(seed)
     torch.manual_seed(seed)
     wins = build_windows(model, rows, line_neg_keep, rng)
@@ -93,12 +96,17 @@ def train(model: SelectorModel, rows, *, epochs=3.0, lr=3e-5, head_lr=1e-3, batc
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     t0, losses = time.time(), []
     net.train()
+    probe_from, t_from = probe_steps // 5, None
     for step, idx in enumerate(plan):
         if step >= S["total"]:
             break
+        if step == probe_from:
+            t_from = time.time()
         if fit_schedule and minutes is not None and step == probe_steps and S["total"] > probe_steps:
-            S["total"] = max(probe_steps + 1, fit_steps(total, minutes, (time.time() - t0) / probe_steps))
-            log(f"fit_schedule: {S['total']} of {total} planned steps fit in {minutes} min")
+            now = time.time()
+            pace = (now - t_from) / max(1, probe_steps - probe_from)
+            S["total"] = fit_steps(total, minutes, pace, done=probe_steps, elapsed_s=now - t0)
+            log(f"fit_schedule: {S['total']} of {total} planned steps fit in {minutes} min ({pace:.2f} s/step after start-up)")
         if minutes is not None and (time.time() - t0) / 60 > minutes:
             log(f"time budget reached at step {step}/{S['total']}"); break
         b = collate([wins[k][0] for k in idx], model.tok.pad_token_id, [wins[k][1] for k in idx])
