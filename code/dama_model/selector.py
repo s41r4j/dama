@@ -152,26 +152,31 @@ class SelectorModel:
         (d / "selector.json").write_text(json.dumps(asdict(self.cfg), indent=1))
 
     @torch.no_grad()
-    def score_many(self, items, batch_tokens: int = 16384) -> list[np.ndarray]:
-        """items: [(question, [line, ...]), ...] -> one array of keep-probabilities per item (pool order)."""
+    def score_many(self, items, batch_tokens: int = 16384, with_window: bool = False):
+        """items: [(question, [line, ...]), ...] -> one array of keep-probabilities per item (pool order).
+        with_window: also return, per item, the highest "this window holds evidence" probability over its windows
+        (the window head; trained on every run, read only from 2026-11-16 on, as a candidate abstention signal)."""
         self.net.eval()
         wins, owner = [], []
         for k, (q, lines) in enumerate(items):
             for w in encode_windows(self.tok, q, lines, self.cfg):
                 wins.append(w); owner.append(k)
         out = [np.zeros(len(lines), dtype=np.float32) for _, lines in items]
+        win_max = [0.0] * len(items)
         order = sorted(range(len(wins)), key=lambda i: -len(wins[i]["ids"]))
         i = 0
         while i < len(order):
             n = max(1, batch_tokens // len(wins[order[i]]["ids"]))
             chunk = order[i:i + n]; i += n
             b = collate([wins[j] for j in chunk], self.tok.pad_token_id)
-            logits, _ = self.net(b["input_ids"].to(self.device), b["attention_mask"].to(self.device),
-                                 b["line_of"].to(self.device), b["mask"].shape[1])
+            logits, win = self.net(b["input_ids"].to(self.device), b["attention_mask"].to(self.device),
+                                   b["line_of"].to(self.device), b["mask"].shape[1])
             p = torch.sigmoid(logits.float()).cpu().numpy()
+            pw = torch.sigmoid(win.float()).cpu().numpy()
             for row, j in enumerate(chunk):
                 out[owner[j]][wins[j]["lines"]] = p[row, :len(wins[j]["lines"])]
-        return out
+                win_max[owner[j]] = max(win_max[owner[j]], float(pw[row]))
+        return (out, win_max) if with_window else out
 
     def score(self, question: str, lines) -> np.ndarray:
         return self.score_many([(question, list(lines))])[0]

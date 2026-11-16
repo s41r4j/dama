@@ -53,8 +53,16 @@ def batches(wins, batch_tokens, rng, neg_keep):
     return out
 
 
+def fit_steps(total: int, minutes: float, sec_per_step: float, margin: float = 0.97) -> int:
+    """Steps that fit in `minutes` at the measured pace (at least 1, at most `total`)."""
+    return max(1, min(total, int(margin * minutes * 60 / max(sec_per_step, 1e-9))))
+
+
 def train(model: SelectorModel, rows, *, epochs=3.0, lr=3e-5, head_lr=1e-3, batch_tokens=8192, neg_keep=0.35, pos_weight=4.0,
-          warmup=0.1, minutes=None, seed=13, log=print, data_parallel=False, line_neg_keep=None):
+          warmup=0.1, minutes=None, seed=13, log=print, data_parallel=False, line_neg_keep=None, fit_schedule=False, probe_steps=50):
+    """fit_schedule (with minutes): after `probe_steps` steps, shrink the plan to the steps that fit in the time budget,
+    so the learning-rate schedule finishes its decay instead of being cut by the clock (M6's `synth_ua` stopped at
+    7,887 of 8,163 steps). Off by default: the frozen selectors were trained without it."""
     rng = random.Random(seed)
     torch.manual_seed(seed)
     wins = build_windows(model, rows, line_neg_keep, rng)
@@ -75,14 +83,24 @@ def train(model: SelectorModel, rows, *, epochs=3.0, lr=3e-5, head_lr=1e-3, batc
         b = batches(wins, batch_tokens, rng, neg_keep)
         plan += b if e + 1 <= epochs else b[:int(len(b) * (epochs - e))]
     total = max(1, len(plan))
-    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min((s + 1) / max(1, warmup * total), max(0.0, (total - s) / max(1, (1 - warmup) * total))))
+    S = {"total": total}                       # mutable: fit_schedule may shrink it after the probe steps
+
+    def lr_at(s):
+        t = S["total"]
+        return min((s + 1) / max(1, warmup * t), max(0.0, (t - s) / max(1, (1 - warmup) * t)))
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lr_at)
     use_amp = dev.startswith("cuda")
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     t0, losses = time.time(), []
     net.train()
     for step, idx in enumerate(plan):
+        if step >= S["total"]:
+            break
+        if fit_schedule and minutes is not None and step == probe_steps and S["total"] > probe_steps:
+            S["total"] = max(probe_steps + 1, fit_steps(total, minutes, (time.time() - t0) / probe_steps))
+            log(f"fit_schedule: {S['total']} of {total} planned steps fit in {minutes} min")
         if minutes is not None and (time.time() - t0) / 60 > minutes:
-            log(f"time budget reached at step {step}/{total}"); break
+            log(f"time budget reached at step {step}/{S['total']}"); break
         b = collate([wins[k][0] for k in idx], model.tok.pad_token_id, [wins[k][1] for k in idx])
         b = {k: v.to(dev) for k, v in b.items()}
         logits, win = fwd(b["input_ids"], b["attention_mask"], b["line_of"], b["mask"].shape[1])
@@ -93,10 +111,10 @@ def train(model: SelectorModel, rows, *, epochs=3.0, lr=3e-5, head_lr=1e-3, batc
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
         scaler.step(opt); scaler.update(); sched.step()
         losses.append(float(loss))
-        if step % 50 == 0 or step == total - 1:
-            log(f"step {step}/{total} loss {np.mean(losses[-50:]):.4f} {(time.time() - t0) / 60:.1f} min")
+        if step % 50 == 0 or step == S["total"] - 1:
+            log(f"step {step}/{S['total']} loss {np.mean(losses[-50:]):.4f} {(time.time() - t0) / 60:.1f} min")
     net.eval()
-    return {"steps": len(losses), "final_loss": float(np.mean(losses[-50:])) if losses else None, "minutes": round((time.time() - t0) / 60, 2),
+    return {"steps": len(losses), "planned_steps": total, "schedule_steps": S["total"], "final_loss": float(np.mean(losses[-50:])) if losses else None, "minutes": round((time.time() - t0) / 60, 2),
             "windows": len(wins), "windows_with_evidence": n_pos}
 
 
@@ -112,6 +130,7 @@ def main(argv=None):
     ap.add_argument("--data_parallel", action="store_true")
     ap.add_argument("--max_lines", type=int, default=0, help="lines per window; 1 = pointwise twin (ablation M5)")
     ap.add_argument("--line_neg_keep", type=float, help="keep each no-evidence line with this probability before windowing")
+    ap.add_argument("--fit_schedule", action="store_true", help="shrink the LR schedule to the steps that fit in --minutes")
     a = ap.parse_args(argv)
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     logf = open(out / "train.log", "a")
@@ -129,17 +148,17 @@ def main(argv=None):
     if a.train and a.epochs > 0:
         info = train(model, read_rows(a.train), epochs=a.epochs, lr=a.lr, batch_tokens=a.batch_tokens, neg_keep=a.neg_keep,
                      pos_weight=a.pos_weight, minutes=a.minutes, seed=a.seed, log=log, data_parallel=a.data_parallel,
-                     line_neg_keep=a.line_neg_keep)
+                     line_neg_keep=a.line_neg_keep, fit_schedule=a.fit_schedule)
         if not a.no_save:
             model.save(out / "model")
     if a.score:
         rows = read_rows(a.score)
         t = time.time()
-        scores = model.score_many([(r["question"], r["lines"]) for r in rows])
+        scores, win = model.score_many([(r["question"], r["lines"]) for r in rows], with_window=True)
         info["score_ms_per_question"] = round((time.time() - t) * 1000 / max(1, len(rows)), 1)
         with open(out / "scores.jsonl", "w") as f:
-            for r, s in zip(rows, scores):
-                f.write(json.dumps({"id": r["id"], "scores": [round(float(x), 5) for x in s]}) + "\n")
+            for r, s, w in zip(rows, scores, win):
+                f.write(json.dumps({"id": r["id"], "scores": [round(float(x), 5) for x in s], "win_max": round(float(w), 5)}) + "\n")
         log(f"scored {len(rows)} questions, {info['score_ms_per_question']} ms each")
     (out / "train_info.json").write_text(json.dumps(info, indent=1))
     return info

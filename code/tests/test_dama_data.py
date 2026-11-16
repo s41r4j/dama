@@ -131,7 +131,7 @@ def test_wildchat_filter():
 
 def test_wildchat_histories_use_each_conversation_once_and_keep_time_order():
     rows = [_wc(k, "heavy" if k < 30 else f"u{k}", 1 + k % 28) for k in range(70)]
-    hs = W.make_histories(W.conversations(rows), 3, sessions=(20, 20))
+    hs = W.make_histories(W.conversations(rows), 3, sessions=(20, 20), drop_repeats=False)
     assert len(hs) == 3 and [h["mode"] for h in hs] == ["chunk", "turn", "chunk"]
     used = [c for h in hs for c in h["conversations"]]
     assert len(used) == len(set(used)) == 60
@@ -143,7 +143,7 @@ def test_wildchat_histories_use_each_conversation_once_and_keep_time_order():
 
 
 def test_ua_questions_need_person_words_and_matching_evidence():
-    h = W.make_histories(W.conversations([_wc(k, "a", 1 + k) for k in range(20)]), 1, sessions=(20, 20))[0]
+    h = W.make_histories(W.conversations([_wc(k, "a", 1 + k) for k in range(20)]), 1, sessions=(20, 20), drop_repeats=False)[0]
     lines = T.episode_lines(h, 0)
     reply = json.dumps([{"kind": "assistant_fact", "q": "What title did you suggest for my travel guide about France?", "a": "Paris on Foot", "ev": [2]},
                         {"kind": "assistant_fact", "q": "What title was suggested for the travel guide?", "a": "Paris on Foot", "ev": [2]},
@@ -153,3 +153,25 @@ def test_ua_questions_need_person_words_and_matching_evidence():
     assert [g["question"] for g in got] == ["What title did you suggest for my travel guide about France?"]
     assert got[0]["evidence"] == [lines[1][1]["dia"]]
     assert "first person" in T.build_ua_prompt(h, 0) and "[1] (1 April 2023) user:" in T.build_ua_prompt(h, 0)
+
+
+def test_dedup_drops_repeated_first_messages_keeping_the_earliest():
+    rows = [_wc(0, "a", 5), _wc(1, "a", 2, text="please suggest a title  for my travel guide about France."),
+            _wc(2, "b", 3, text="How do I bake bread at home without a mixer? I have flour, water and salt.")]
+    kept = W.dedup(W.conversations(rows))
+    assert sorted(c["hash"] for c in kept) == ["h1", "h2"]               # h1 is the earlier copy; case/spacing ignored
+    hs = W.make_histories(W.conversations([_wc(k, "a", 1 + k % 28, text=f"Question number {k // 2} about my garden plans, please help.") for k in range(40)]),
+                          1, sessions=(20, 20))
+    assert len(hs) == 1 and hs[0]["episodes"] == 20
+    firsts = [t["text"] for t in hs[0]["turns"] if t["speaker"] == "user"]
+    assert len(firsts) == len(set(firsts))
+
+
+def test_expand_evidence_labels_identical_copies_and_flags_other_dates():
+    h = {"turns": [{"dia": "D1:1", "text": "My cat is called Biscuit and she is nine years old.", "date": "1 May 2023"},
+                   {"dia": "D1:2", "text": "ok", "date": "1 May 2023"},
+                   {"dia": "D2:1", "text": "My cat is called Biscuit and she is nine years old. ", "date": "9 June 2023"},
+                   {"dia": "D2:2", "text": "ok", "date": "9 June 2023"}]}
+    assert T.expand_evidence(h, ["D1:1"]) == ["D1:1", "D2:1"]
+    assert T.expand_evidence(h, ["D1:2"]) == ["D1:2"]                    # short lines are not expanded
+    assert T.date_ambiguous(h, ["D1:1"]) and not T.date_ambiguous(h, ["D1:2"])

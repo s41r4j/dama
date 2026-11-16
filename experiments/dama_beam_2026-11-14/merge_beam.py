@@ -73,7 +73,9 @@ def paired(base, arm, key, level=95.0, n_boot=10000):
 
 fmt = lambda p: "—" if not p else f"{p['diff_pts']:+.1f} [{p['ci'][0]:+.1f}, {p['ci'][1]:+.1f}] n={p['n']} ({p['conversations']} conv, W{p['wins']}/L{p['losses']})"
 out = ["# DAMA on BEAM: merged test results", "", f"Inputs: {', '.join(a.dirs)}. Dev slice {'included' if a.include_dev else 'left out'}. "
-       "BEAM score x100 (`score` = mean of the two judges; `jq` Qwen2.5-7B, `jl` Llama-3.1-8B).", "",
+       "BEAM score x100 (`score` = mean of the two judges; `jq` Qwen2.5-7B, `jl` Llama-3.1-8B). `full_context_32k` = the most "
+       "recent 32,000 tokens (1-4% of the evidence), not full context. Runs before 2026-11-16 carried reasoning text in "
+       "place of session summaries in every DAMA arm (audit).", "",
        "| arm | split | n | score | jq | jl | " + " | ".join(BE.TYPES) + " |", "|---|---|---|---|---|---|" + "---|" * len(BE.TYPES)]
 for arm in sorted(A):
     rows = list(A[arm].values())
@@ -85,7 +87,9 @@ for arm in sorted(A):
                    + " | " + " | ".join(f"{100 * per[t]:.1f}" if t in per else "—" for t in BE.TYPES) + " |")
 out += ["", "## Rules", ""]
 base = "full_context_32k"
-comps = [("m_sel500_sum", base, "rule 1, primary"), ("m_sel1500_sum", base, "secondary"), ("m_sel1500_sum", "dense1500_sum", "rule 3, selector value"),
+# base is the most recent 32,000 tokens, not full context: it holds 1-4% of the evidence (audit 2026-11-16)
+comps = [("m_sel500_sum", base, "rule 1, primary; base = recent 32K"), ("m_sel1500_sum", base, "secondary; base = recent 32K"),
+         ("m_sel1500_sum", "dense1500_sum", "rule 3, selector value"),
          ("m_sel500_sum", "dense1500_sum", "reference"), ("dense1500_sum", base, "reference")]
 if a.comps:
     comps = [tuple(c.split(":")) for c in a.comps.split(";") if c]

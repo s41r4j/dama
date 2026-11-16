@@ -152,3 +152,22 @@ if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
             fn(); print("ok", name)
+
+
+def test_window_probability_and_fit_steps():
+    from dama_model.train import fit_steps
+    assert fit_steps(8163, 170, 1.29) == int(0.97 * 170 * 60 / 1.29) and fit_steps(100, 170, 0.01) == 100 and fit_steps(10, 0.001, 5) == 1
+    m = model()
+    items = [(Q, LINES), ("Other question here?", LINES[:5])]
+    s, w = m.score_many(items, with_window=True)
+    assert len(s) == 2 and len(w) == 2 and all(0.0 <= x <= 1.0 for x in w)
+    assert np.allclose(s[0], m.score_many(items)[0]) and len(encode_windows(m.tok, Q, LINES, m.cfg)) > 1
+
+
+def test_fit_schedule_shrinks_the_plan_to_the_budget():
+    import time as _t
+    rows, seen = zebra_rows(), []
+    slow = lambda *a: (seen.append(a[0]), _t.sleep(0.0))
+    info = T.train(model(window=128), rows, epochs=30, minutes=60.0, batch_tokens=256, fit_schedule=True, probe_steps=3, log=slow)
+    assert info["schedule_steps"] <= info["planned_steps"] and info["steps"] == info["schedule_steps"]
+    assert any("fit_schedule:" in str(x) for x in seen)

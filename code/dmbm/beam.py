@@ -158,6 +158,16 @@ def summary_sessions(conv: dict, limit: int = SESSION_CHARS) -> list[tuple[str, 
     return [(f"{conv['hid']}:s{k}", s[0]["date"], [(m["role"], m["text"]) for m in s]) for k, s in enumerate(out)]
 
 
+_REASONING = re.compile(r"^\s*(?:<think>|thinking process|thinking output|here'?s a thinking process|\*\*thinking|okay,? (?:so |let me|the user)"
+                        r"|let me |the user (?:wants|is asking)|1\.\s+\*\*analy[sz]e)", re.I)
+
+
+def looks_like_reasoning(text: str) -> bool:
+    """True if a model reply starts like a thinking trace instead of the answer (audit 2026-11-16: every BEAM summary
+    of runs d100 / d500 / ua100 / ua500 began "Thinking Process: 1. **Analyze the Request:** ...")."""
+    return bool(_REASONING.search(text or "")) or "**Analyze the Request" in (text or "")[:400]
+
+
 def window(lines: list[str], max_tokens: int, count) -> list[str]:
     """The most recent lines whose token count (count(line), plus 1 for the newline) fits in max_tokens, in date order."""
     keep, used = [], 0

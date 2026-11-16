@@ -105,3 +105,12 @@ def test_question_and_split_scores():
     assert B.question_score({"type": "event_ordering"}, [1.0], {"tau_norm": 0.75}) == 0.75
     s = B.split_score([{"type": "a", "score": 1.0}, {"type": "a", "score": 0.0}, {"type": "b", "score": 1.0}])
     assert s["overall"] == 0.75 and s["n"] == {"a": 2, "b": 1}
+
+
+def test_reasoning_traces_are_caught_and_summaries_are_not():
+    bad = ["Thinking Process:\n\n1.  **Analyze the Request:**\n    *   **Task:** Summarize", "Thinking Output:\n1.  **Analyze the Request:**",
+           "<think>\nThe user wants a summary", "Okay, let me summarize this session.", "Here's a thinking process that leads to the summary"]
+    good = ["On 3 March 2024 the user asked for help with a UK resume and said they prefer an ATS-specific style.",
+            "The user, a producer, secured 5 interviews between April 25 and May 1, 2024.", ""]
+    assert all(B.looks_like_reasoning(x) for x in bad)
+    assert not any(B.looks_like_reasoning(x) for x in good)

@@ -162,3 +162,27 @@ def swap_person(item, speakers):
         return None
     old, new = (a, b) if has_a else (b, a)
     return {**item, "kind": "swapped", "question": re.sub(rf"\b{re.escape(old)}\b", new, item["question"]), "answer": "Not mentioned in the conversation."}
+
+
+# ---------------------------------------------- duplicate lines (audit 2026-11-16: 16% of M6's questions affected)
+def expand_evidence(history, evidence, min_chars: int = 40) -> list[str]:
+    """`evidence` plus every other line of the history with the same text (stripped, at least `min_chars` long), so an
+    identical copy is not a negative. WildChat users often re-ask the same prompt in a later conversation.
+    For pool statistics ("missing", "all evidence in pool") keep using the original evidence: an expanded copy that
+    is not in the pool does not make the question unanswerable."""
+    by_text = {}
+    for t in history["turns"]:
+        by_text.setdefault(t["text"].strip(), []).append(t["dia"])
+    text = {t["dia"]: t["text"].strip() for t in history["turns"]}
+    out = list(evidence)
+    for d in evidence:
+        s = text.get(d, "")
+        if len(s) >= min_chars:
+            out += [x for x in by_text[s] if x not in out]
+    return out
+
+
+def date_ambiguous(history, evidence, min_chars: int = 40) -> bool:
+    """True if an evidence line has an identical copy on another date (a "when" question about it has two answers)."""
+    date = {t["dia"]: t["date"] for t in history["turns"]}
+    return len({date[d] for d in expand_evidence(history, evidence, min_chars)}) > len({date[d] for d in evidence})

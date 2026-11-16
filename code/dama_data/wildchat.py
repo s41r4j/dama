@@ -86,9 +86,26 @@ def make_history(hid: str, convs, mode: str) -> dict:
             "users": len({c["ip"] for c in convs}), "conversations": [c["hash"] for c in convs]}
 
 
-def make_histories(convs, n: int, seed: int = 13, sessions=(20, 40)) -> list[dict]:
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", " ", text.lower()).strip()
+
+
+def dedup(convs) -> list[dict]:
+    """Drop every conversation whose first user message (case and spacing ignored) appeared in an earlier one (by
+    timestamp). Audit 2026-11-16: in M6's histories 19.5% of sessions repeated an earlier session's first message."""
+    seen, out = set(), []
+    for c in sorted(convs, key=lambda c: (str(c["ts"]), c["hash"])):
+        k = _norm(c["msgs"][0][1])
+        if k not in seen:
+            seen.add(k); out.append(c)
+    return out
+
+
+def make_histories(convs, n: int, seed: int = 13, sessions=(20, 40), drop_repeats: bool = True) -> list[dict]:
     """n histories of `sessions` conversations each; users with the most conversations first, topped up from users
-    with few. Each conversation is used once."""
+    with few. Each conversation is used once. drop_repeats: dedup() first (M6 ran before it existed, with False)."""
+    if drop_repeats:
+        convs = dedup(convs)
     rng = random.Random(seed)
     by = defaultdict(list)
     for c in convs:

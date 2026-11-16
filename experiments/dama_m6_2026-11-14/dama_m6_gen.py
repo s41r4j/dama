@@ -120,7 +120,7 @@ def main():
     if len(bad) > 0.02 * len(convs):
         save(); raise ValueError(f"{len(bad)} of {len(convs)} WildChat conversations overlap benchmark text")
     convs = [c for c in convs if c["hash"] not in bad]
-    hist = W.make_histories(convs, N_HIST, seed=SEED, sessions=SESSIONS)
+    hist = W.make_histories(convs, N_HIST, seed=SEED, sessions=SESSIONS, drop_repeats=False)   # as run on 2026-11-14
     G["histories"] = {"n": len(hist), "mean_lines": round(sum(len(h["turns"]) for h in hist) / max(1, len(hist)), 1),
                       "mean_sessions": round(sum(h["episodes"] for h in hist) / max(1, len(hist)), 1),
                       "modes": dict(Counter(h["mode"] for h in hist)), "mean_users": round(sum(h["users"] for h in hist) / max(1, len(hist)), 2)}
