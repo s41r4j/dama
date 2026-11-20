@@ -1,0 +1,16 @@
+{
+  "id": "anonymousus3r/dama-t4-latency",
+  "title": "DAMA T4 LATENCY",
+  "code_file": "dama_t4_latency.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_tpu": "false",
+  "enable_internet": "true",
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": ["anonymousus3r/dama-code"],
+  "competition_sources": [],
+  "kernel_sources": ["anonymousus3r/dama-m6-train"],
+  "model_sources": []
+}
