@@ -16,8 +16,9 @@ import time
 from pathlib import Path
 
 SMOKE = False
-SPEC = [("500K", list(range(0, 35))), ("100K", list(range(2, 20)))]   # run B's conversations first, then run A's
-LIMIT_MIN = 6 if SMOKE else 35          # anonymousus3r had 0.93 GPU h left; a kernel cut by the quota loses its output
+PASS = 2     # 1: pool settings (both splits); 2: read-cap order and size on the large pools (500K only, 0.5 GPU h left)
+SPEC = [("500K", list(range(0, 35)))] + ([] if PASS == 2 else [("100K", list(range(2, 20)))])
+LIMIT_MIN = 6 if SMOKE else (35 if PASS == 1 else 21)          # anonymousus3r had 0.93 GPU h left; a kernel cut by the quota loses its output
 HERE = Path(globals().get("__file__", "dama_pool_study.py")).resolve().parent
 
 
@@ -41,6 +42,12 @@ SETTINGS = {   # name: (dense_k, bm25_k, entity_k); "base" is v2lib.POOL, what r
     "base": (256, 32, 16), "bm25_128": (256, 128, 16), "entity_64": (256, 32, 64), "dense_512": (512, 32, 16),
     "dense_1024": (1024, 32, 16), "all_x2": (512, 64, 32), "all_x4": (1024, 128, 64),
     "dense_only_256": (256, 0, 0), "bm25_only_32": (0, 32, 0), "bm25_only_128": (0, 128, 0)}
+# pass 2: name -> (pool setting, read order: feature column 2 = rrf (current) / 0 = dense cosine, read cap tokens)
+READS = {"base": ("base", 2, 14000), "base_dense14k": ("base", 0, 14000), "x4_rrf14k": ("all_x4", 2, 14000),
+         "x4_dense14k": ("all_x4", 0, 14000), "x4_rrf20k": ("all_x4", 2, 20000), "x4_rrf28k": ("all_x4", 2, 28000),
+         "x4_dense28k": ("all_x4", 0, 28000), "d1024_dense14k": ("dense_1024", 0, 14000)}
+if PASS == 2:
+    SETTINGS = {k: SETTINGS[k] for k in ("base", "dense_1024", "all_x4")}
 
 
 def ev_share(conv, idx, q):
@@ -81,13 +88,20 @@ def main():
                 order = np.argsort(-dense_all[:, k], kind="stable")
                 rank = np.empty(len(turns), dtype=np.int64); rank[order] = np.arange(len(turns))
                 row["evidence_dense_rank_best"] = int(min(rank[ev_idx])) if ev_idx else None
+                pools = {}
                 for name, (dk, bk, ek) in SETTINGS.items():
                     cfg = HybridConfig(**{**r.cfg.__dict__, "dense_k": dk, "bm25_k": bk, "entity_k": ek, "features": "v1"})
                     idx, feats, _ = r.pool(q["question"], v, cfg)
+                    pools[name] = (idx, feats)
                     if not len(idx):
                         row[name] = {"pool_lines": 0, "pool": 0.0, "read": 0.0}; continue
                     cap = read_cap(feats[:, 2], [int(r.ntok[int(i)]) for i in idx])
                     row[name] = {"pool_lines": int(len(idx)), "pool": ev_share(c, idx, q), "read": ev_share(c, idx[cap], q)}
+                if PASS == 2:
+                    for name, (pn, col, tokens) in READS.items():
+                        idx, feats = pools[pn]
+                        cap = read_cap(feats[:, col], [int(r.ntok[int(i)]) for i in idx], pool_cap=tokens) if len(idx) else []
+                        row["read_" + name] = {"lines": int(np.sum(cap)), "read": ev_share(c, idx[cap], q) if len(idx) else 0.0}
                 rows.append(row)
             done.append({"hid": c["hid"], "turns": len(turns), "questions": len(qs), "embed_s": round(emb_s, 1)})
             v0.log(f"{c['hid']}: {len(turns)} turns, {len(qs)} questions, embed {emb_s:.0f} s, {(time.time() - T0) / 60:.1f} min")
@@ -98,7 +112,7 @@ def main():
 
 
 def write(rows, done, stopped):
-    (OUT / "pool_study.json").write_text(json.dumps({"settings": SETTINGS, "conversations": done, "stopped": stopped, "rows": rows}))
+    (OUT / f"pool_study_pass{PASS}.json").write_text(json.dumps({"settings": SETTINGS, "conversations": done, "stopped": stopped, "rows": rows}))
     md = [f"# BEAM pool study ({len(rows)} evidence questions, {len(done)} conversations; stopped: {stopped})", "",
           "Mean share of evidence messages (pool / lines the selector reads at the 14K cap) and mean pool size.", ""]
     for split in ("500K", "100K"):
@@ -109,6 +123,12 @@ def write(rows, done, stopped):
         for name, s in SETTINGS.items():
             md.append(f"| {name} {s} | {np.mean([r[name]['pool_lines'] for r in rs]):.0f} | {100 * np.mean([r[name]['pool'] for r in rs]):.1f}% | "
                       f"{100 * np.mean([r[name]['read'] for r in rs]):.1f}% |")
+        if PASS == 2:
+            md += ["", "Read step (which pool lines the selector reads): pool, order, token cap -> lines read, evidence read", "",
+                   "| read variant (pool, order, cap) | lines read | evidence read |", "|---|---|---|"]
+            for name, (pn, col, tokens) in READS.items():
+                md.append(f"| {name} ({pn}, {'rrf' if col == 2 else 'dense'}, {tokens}) | {np.mean([r['read_' + name]['lines'] for r in rs]):.0f} | "
+                          f"{100 * np.mean([r['read_' + name]['read'] for r in rs]):.1f}% |")
         ranks = [r["evidence_dense_rank_best"] for r in rs if r["evidence_dense_rank_best"] is not None]
         md += ["", f"Best dense rank of any evidence message: median {np.median(ranks):.0f}, share within 256: "
                f"{100 * np.mean([x < 256 for x in ranks]):.1f}%, within 1024: {100 * np.mean([x < 1024 for x in ranks]):.1f}%", ""]
@@ -116,7 +136,7 @@ def write(rows, done, stopped):
         for r in rs:
             by.setdefault(r["type"], []).append(r["base"]["pool"])
         md += ["Base pool evidence share by type: " + ", ".join(f"{k} {100 * np.mean(v):.0f}% (n {len(v)})" for k, v in sorted(by.items())), ""]
-    (OUT / "POOL_STUDY.md").write_text("\n".join(md) + "\n")
+    (OUT / f"POOL_STUDY_PASS{PASS}.md").write_text("\n".join(md) + "\n")
     print("\n".join(md), flush=True)
 
 
