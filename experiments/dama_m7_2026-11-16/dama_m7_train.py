@@ -51,9 +51,12 @@ def hours():
 
 def synth_ua_model():
     local = os.environ.get("DAMA_M7_SYNTH_UA")
-    hits = [str(Path(local) / "selector.json")] if local else sorted(glob.glob("/kaggle/input/**/m0/synth_ua/model/selector.json", recursive=True), key=len)
+    # M6's kernel output (m0/synth_ua/model) or the dama-selectors dataset (synth_ua/model), same files
+    hits = [str(Path(local) / "selector.json")] if local else sorted(
+        glob.glob("/kaggle/input/**/m0/synth_ua/model/selector.json", recursive=True)
+        or glob.glob("/kaggle/input/**/synth_ua/model/selector.json", recursive=True), key=len)
     if not hits or not Path(hits[0]).exists():
-        raise FileNotFoundError("synth_ua is not attached (kernel_sources: anonymousus3r/dama-m6-train)")
+        raise FileNotFoundError("synth_ua is not attached (anonymousus3r/dama-m6-train or s41r4j/dama-selectors)")
     return Path(hits[0]).parent
 
 
