@@ -187,3 +187,13 @@ def test_save_writes_safetensors_heads_and_provenance_and_old_saves_still_load()
         (Path(d) / "heads.safetensors").unlink()                       # an older save: heads.pt only
         b = _heads(Path(d), "line")
         assert set(a) == set(b) and all(torch.equal(a[k], b[k]) for k in a)
+
+
+def test_batches_keep_every_window_of_negative_questions():
+    import random
+    from dama_model import train as T
+    wins = [({"ids": [1] * 10, "lines": [0]}, [1]),                 # evidence window: always kept
+            ({"ids": [1] * 10, "lines": [0]}, [0]),                 # empty window of an answerable question
+            ({"ids": [1] * 10, "lines": [0], "keep": True}, [0])]   # window of an evidence-absent question
+    kept = sorted(k for b in T.batches(wins, 1000, random.Random(0), neg_keep=0.0) for k in b)
+    assert kept == [0, 2]

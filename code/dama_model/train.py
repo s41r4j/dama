@@ -35,12 +35,14 @@ def build_windows(model: SelectorModel, rows, line_neg_keep=None, rng=None):
             keep = [i for i, y in enumerate(r["labels"]) if y or rng.random() < line_neg_keep]
             r = {**r, "lines": [r["lines"][i] for i in keep], "labels": [r["labels"][i] for i in keep]}
         for w in encode_windows(model.tok, r["question"], r["lines"], model.cfg):
+            if r.get("neg_kind"):                    # a question whose answer is absent (dama_data.negatives): every
+                w["keep"] = True                     # window is kept, so the window head learns "nothing here"
             out.append((w, [int(r["labels"][i]) for i in w["lines"]]))
     return out
 
 
 def batches(wins, batch_tokens, rng, neg_keep):
-    keep = [k for k, (w, y) in enumerate(wins) if any(y) or rng.random() < neg_keep]
+    keep = [k for k, (w, y) in enumerate(wins) if any(y) or w.get("keep") or rng.random() < neg_keep]
     keep.sort(key=lambda k: len(wins[k][0]["ids"]) + rng.random() * 64)        # near-equal lengths together
     out, cur = [], []
     for k in keep:                                   # ascending length: the newest window is the longest of its batch
@@ -123,7 +125,7 @@ def train(model: SelectorModel, rows, *, epochs=3.0, lr=3e-5, head_lr=1e-3, batc
             log(f"step {step}/{S['total']} loss {np.mean(losses[-50:]):.4f} {(time.time() - t0) / 60:.1f} min")
     net.eval()
     return {"steps": len(losses), "planned_steps": total, "schedule_steps": S["total"], "final_loss": float(np.mean(losses[-50:])) if losses else None, "minutes": round((time.time() - t0) / 60, 2),
-            "windows": len(wins), "windows_with_evidence": n_pos}
+            "windows": len(wins), "windows_with_evidence": n_pos, "negative_question_windows": sum(bool(w.get("keep")) for w, _ in wins)}
 
 
 def main(argv=None):
