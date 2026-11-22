@@ -53,7 +53,7 @@ for k in ("role", "spec", "limit_h", "tag", "saved", "arms"):
     if os.environ.get(f"DAMA_BEAM_{k.upper()}"):
         CONFIG[k] = type(CONFIG[k])(os.environ[f"DAMA_BEAM_{k.upper()}"])
 ROLE, SPEC, TAG = CONFIG["role"], CONFIG["spec"], CONFIG["tag"]
-TIME_LIMIT_H = 0.4 if SMOKE else float(CONFIG["limit_h"])
+TIME_LIMIT_H = float(os.environ.get("DAMA_BEAM_SMOKE_LIMIT_H", 0.4)) if SMOKE else float(CONFIG["limit_h"])
 JUDGE_RESERVE_H = 0.05 if SMOKE else (0.5 if ROLE == "full" else 0.8)
 log, OUT = v0.log, v0.OUT
 READER, PORT = V5.MODEL, 8015
@@ -80,9 +80,29 @@ if CONFIG["role"] == "diag":                                # CONFIG["arms"]: co
     if set(_want) - {a for a, _, _ in DIAG_ARMS}:
         raise ValueError(f"unknown arms {set(_want) - {a for a, _, _ in DIAG_ARMS}}")
     DIAG_ARMS = [x for x in DIAG_ARMS if x[0] in _want]
+# role "lines" (run C, 2026-11-22): lines only, every arm one change against the same-run control `ua1500_nosum`
+# (run B's packet). POOLS: (dense_k, bm25_k, entity_k); "base" is v2lib.POOL, "x4" the pool study's all_x4.
+POOLS = {"base": (256, 32, 16), "x4": (1024, 128, 64)}
+LINE_ARMS = {   # arm: (line scorer, pool, selector read cap in tokens, packet budget, layout); reading order = this order
+    "ua1500_nosum": ("synth_ua", "base", 14000, 1500, "date"),          # control (run B's packet)
+    "uax4c28_1500_nosum": ("synth_ua", "x4", 28000, 1500, "date"),      # read step: 4x pool, 28K read cap
+    "uax4c20_1500_nosum": ("synth_ua", "x4", 20000, 1500, "date"),      # ... 20K (fits the 1 s read budget)
+    "ua1500_sess_nosum": ("synth_ua", "base", 14000, 1500, "session"),  # control's lines, grouped by session
+    "dense1500_nosum": ("dense", None, None, 1500, "date"),             # baselines: dense cosine over every line
+    "bm25_1500_nosum": ("bm25", None, None, 1500, "date"),              # BM25 over every line
+    "rrf1500_nosum": ("rrf", "base", None, 1500, "date"),               # the hybrid pool's own fusion order
+    "ce0_1500_nosum": ("ce0", "base", None, 1500, "date"),              # the untrained base reranker over the pool
+    "ua3000_nosum": ("synth_ua", "base", 14000, 3000, "date")}          # packet size (not a same-budget comparison)
+if CONFIG["role"] == "lines":
+    _want = [a for a in CONFIG["arms"].split(",") if a]
+    if not _want or set(_want) - set(LINE_ARMS) or "ua1500_nosum" not in _want:
+        raise ValueError(f"role lines: arms must name LINE_ARMS and include the control ua1500_nosum: {_want}")
+    LINE_ARMS = {a: v for a, v in LINE_ARMS.items() if a in _want}
 DAMA_ARMS = ([(a, 0) for a, _, _ in DIAG_ARMS] if CONFIG["role"] == "diag" else
+             [(a, v[3]) for a, v in LINE_ARMS.items()] if CONFIG["role"] == "lines" else
              [(a, b) for a, _, b in ARM_SPECS.get(CONFIG["role"], ARM_SPECS["dama"])])
-SCORERS = sorted({m for _, m, _ in ARM_SPECS.get(CONFIG["role"], ARM_SPECS["dama"])} - {"dense"})
+SCORERS = (sorted({v[0] for v in LINE_ARMS.values()} & {"synth", "synth_ua"}) if CONFIG["role"] == "lines" else
+           sorted({m for _, m, _ in ARM_SPECS.get(CONFIG["role"], ARM_SPECS["dama"])} - {"dense"}))
 R = {"settings": {"config": CONFIG, "reader": READER, "judges": JUDGES, "beam_revision": BE.REVISION, "line_chars": BE.LINE_CHARS,
                   "session_chars": BE.SESSION_CHARS, "max_new": MAX_NEW, "gold_cap": GOLD_CAP}, "arms": {}, "stages": {}, "notes": [],
      "errors": {}, "checks": {}}
@@ -132,7 +152,7 @@ def load_data():
             qs += BE.questions(rows[p], c["hid"])
     if SMOKE:
         convs = convs[:1]
-        qs = [q for q in qs if q["hid"] == convs[0]["hid"]][:6]
+        qs = [q for q in qs if q["hid"] == convs[0]["hid"]][::int(os.environ.get("DAMA_BEAM_SMOKE_STRIDE", 1))][:int(os.environ.get("DAMA_BEAM_SMOKE_Q", 6))]
     R["settings"]["data"] = {"conversations": [c["hid"] for c in convs], "questions": len(qs), "lines": sum(len(c["turns"]) for c in convs)}
     log("beam data:", R["settings"]["data"])
     return convs, qs
@@ -603,6 +623,164 @@ def run_diag(convs, qs):
     return ROWS
 
 
+# ------------------------------------------------------------------------------------------ run C (role "lines")
+SESS_HEAD = ("MEMORY LINES (exact words), grouped by conversation session, sessions in time order; "
+             "when two lines disagree, the later one is current:\n")
+
+
+def sess_packet(conv, idx, text):
+    """The same lines as the date-order packet, under one header per session (its number and date)."""
+    out, cur = [], None
+    for i in idx:
+        t = conv["turns"][i]
+        if t["session"] != cur:
+            cur = t["session"]
+            out.append(f"--- session {int(cur[1:]) + 1} ({t['date']}) ---")
+        out.append(text[i])
+    return SESS_HEAD + "\n".join(out)
+
+
+def ce_scores(rows):
+    """The untrained base reranker (the selector's starting point) on every pool line, pointwise, fp16 on GPU."""
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    from dama_model.selector import _config
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    tok = AutoTokenizer.from_pretrained(M.CE_ID)
+    m = AutoModelForSequenceClassification.from_pretrained(M.CE_ID, config=_config(M.CE_ID)).to(dev).eval()
+    if dev == "cuda":
+        m.half()
+    for r in rows:
+        out = []
+        for s in range(0, len(r["lines"]), 128):
+            b = tok([r["question"]] * len(r["lines"][s:s + 128]), r["lines"][s:s + 128], truncation=True, max_length=256,
+                    padding=True, return_tensors="pt").to(dev)
+            with torch.no_grad():
+                out += m(**b).logits.float().view(-1).cpu().tolist()
+        r["ce0"] = np.asarray(out)
+    del m
+    if dev == "cuda":
+        torch.cuda.empty_cache()
+
+
+def line_packets(convs, qs):
+    """Run C: per question and arm, the packet lines (turn indices, date order) and the packet text."""
+    import gc
+    import torch
+    from sentence_transformers import SentenceTransformer
+    from dama_agent.hybrid import HybridConfig
+    from dama_model.contract import read_cap
+    t = time.time()
+    keys = sorted({(p, c or 14000) for _, p, c, _, _ in LINE_ARMS.values() if p})     # (pool, read cap) row sets
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    bge = SentenceTransformer(v0.EMBED_ID, device=dev)
+    enc = lambda xs: bge.encode([L.BGE_PREFIX + x for x in xs], normalize_embeddings=True, convert_to_numpy=True, batch_size=128)
+    rows, LINES = {k: [] for k in keys}, defaultdict(dict)
+    for c in convs:
+        turns = c["turns"]
+        vec = bge.encode(L.key_texts(turns), batch_size=256 if dev == "cuda" else 16, normalize_embeddings=True, convert_to_numpy=True)
+        r = L.build_reader(turns, vec, enc)
+        base_cfg, cost = r.cfg, [L.ntok(x) + 1 for x in render_lines(c)]
+        mine = [q for q in qs if q["hid"] == c["hid"]]
+        for q, v in zip(mine, enc([q["question"] for q in mine])):
+            for arm, (m, _, _, b, _) in LINE_ARMS.items():
+                if m in ("dense", "bm25"):
+                    s = vec @ v if m == "dense" else np.asarray(r.sparse.bm25(q["question"]), dtype=np.float64)
+                    LINES[arm][q["qid"]] = sorted(int(i) for i in pack(s, cost, b))
+            for p in sorted({p for p, _ in keys}):
+                dk, bk, ek = POOLS[p]
+                r.cfg = HybridConfig(**{**base_cfg.__dict__, "dense_k": dk, "bm25_k": bk, "entity_k": ek})
+                row = {"id": q["qid"], **M.pool_row(r, turns, q["question"], v, [])}
+                for (p2, cap) in keys:
+                    if p2 == p:
+                        rows[(p, cap)].append({**row, "cap": read_cap(row["rrf"], row["cost"], pool_cap=cap)})
+            r.cfg = base_cfg
+        log(f"lines {c['hid']}: {len(turns)} turns, {len(mine)} questions, {(time.time() - t) / 60:.1f} min")
+    del bge; gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    stage("pools", t)
+    t = time.time()
+    M.M0.mkdir(parents=True, exist_ok=True)
+    need = {(p, c) for m, p, c, _, _ in LINE_ARMS.values() if m in SCORERS}
+    jobs = []
+    for m in SCORERS:
+        for (p, cap) in sorted(need):
+            f = M.M0 / f"beam_pools_{p}{cap}.jsonl"
+            M.sel_file(rows[(p, cap)], f, False)
+            jobs.append((f"score_{m}_{p}{cap}", M.train_args(f"score_{m}_{p}{cap}", None, f, epochs=0, init=selector_dir(m))))
+    rc = M.run_jobs(jobs)                                  # one job per GPU
+    R["settings"]["selector"] = {}
+    for m in SCORERS:
+        for (p, cap) in sorted(need):
+            name = f"score_{m}_{p}{cap}"
+            n = M.read_scores(name, rows[(p, cap)], key=f"sel_{m}", plus=None)
+            R["settings"]["selector"][name] = {"rc": rc.get(name), "scored": n, "of": len(rows[(p, cap)])}
+            if n != len(rows[(p, cap)]):
+                raise RuntimeError(f"{name} scored {n} of {len(rows[(p, cap)])} questions")
+            (M.M0 / f"beam_pools_{p}{cap}.jsonl").unlink()
+    stage("selector", t)
+    if any(v[0] == "ce0" for v in LINE_ARMS.values()):
+        t = time.time()
+        ce_scores(rows[("base", 14000)])
+        stage("ce0", t)
+    Q, by = {q["qid"]: q for q in qs}, {c["hid"]: c for c in convs}
+    for arm, (m, p, c, b, _) in LINE_ARMS.items():
+        if m in ("dense", "bm25"):
+            continue
+        key = f"sel_{m}" if m in SCORERS else m
+        for row in rows[(p, c or 14000)]:
+            LINES[arm][row["id"]] = sorted(int(row["idx"][i]) for i in pack(row[key], row["cost"], b))
+    for (p, cap), rs in rows.items():                       # the funnel per pool setting: pool -> lines read
+        for row in rs:
+            q = Q[row["id"]]; conv = by[q["hid"]]
+            DIAG.setdefault(row["id"], {})[f"{p}{cap}"] = {
+                "pool_lines": len(row["idx"]), "read_lines": int(np.sum(row["cap"])), "pool_evidence": evidence_in(conv, row["idx"], q),
+                "read_evidence": evidence_in(conv, [row["idx"][j] for j in np.flatnonzero(row["cap"])], q)}
+    del rows; gc.collect()
+    P = defaultdict(dict)
+    for conv in convs:
+        text = render_lines(conv)
+        for q in qs:
+            if q["hid"] != conv["hid"]:
+                continue
+            for arm, (*_, lay) in LINE_ARMS.items():
+                idx = LINES[arm][q["qid"]]
+                P[arm][q["qid"]] = sess_packet(conv, idx, text) if lay == "session" else packet(None, [text[i] for i in idx])
+    return P, LINES
+
+
+def saved_lines_check(LINES):
+    """Report only: the control's lines against run CONFIG["saved"]'s ua1500_sum lines (same selector, pool, cap)."""
+    tag, root = CONFIG["saved"], os.environ.get("DAMA_BEAM_SAVED_DIR")
+    if not tag:
+        return
+    hits = sorted(glob.glob(f"{root}/**/beam_{tag}_packets.jsonl" if root else f"/kaggle/input/**/beam_{tag}_packets.jsonl", recursive=True), key=len)
+    if not hits:
+        R["notes"].append(f"saved packets of run {tag} not attached: control identity not checked"); return
+    pk = {r["qid"]: r["lines"].get("ua1500_sum") for r in map(json.loads, open(hits[0]))}
+    mine = LINES["ua1500_nosum"]
+    R["checks"]["control_lines_identical"] = {"same": sum(pk.get(k) == v for k, v in mine.items()), "of": len(mine),
+                                              "saved_run": tag, "examples_differ": [k for k, v in mine.items() if pk.get(k) != v][:5]}
+    log("control identity:", R["checks"]["control_lines_identical"]); save()
+
+
+def run_lines(convs, qs):
+    R["settings"]["line_arms"] = {a: list(v) for a, v in LINE_ARMS.items()}
+    R["settings"]["pools"] = POOLS
+    if SCORERS:
+        R["settings"]["selectors"] = check_selectors()
+    P, LINES = line_packets(convs, qs)
+    saved_lines_check(LINES)
+    write_packets(qs, {q["qid"]: {a: LINES[a].get(q["qid"]) for a in LINE_ARMS} for q in qs}, {}, {})
+    ROWS = read_all(P, qs, list(LINE_ARMS), conc=48)
+    by, Q = {c["hid"]: c for c in convs}, {q["qid"]: q for q in qs}
+    for arm, rows in ROWS.items():
+        for r in rows:
+            r["evidence_share"] = evidence_in(by[r["hid"]], LINES[arm][r["qid"]], Q[r["qid"]])
+    return ROWS
+
+
 def drop_imported_cache():
     """v0.Cache imports every /kaggle/input/**/llm_cache.sqlite at start. Run A attaches run ua100's output, whose
     cache would answer the exact re-read from disk and make its noise floor zero by construction; no BEAM run should
@@ -621,13 +799,15 @@ def main():
     convs, qs = load_data()
     by = {c["hid"]: c for c in convs}
     global JUDGE_RESERVE_H
-    if not SMOKE:                       # dev run: ~1.9 s per row per judge + ~5 min to load each judge
-        n_rows = len(qs) * ((len(DAMA_ARMS) if ROLE in ("dama", "both", "dama_ua", "diag") else 0) + (1 if ROLE in ("full", "both") else 0))
-        JUDGE_RESERVE_H = round(0.2 + 2 * n_rows * 1.9 / 3600, 2)
+    if not SMOKE:                       # ~2.2 s per row per judge (runs A and B, measured) + ~5 min to load each judge
+        n_rows = len(qs) * ((len(DAMA_ARMS) if ROLE in ("dama", "both", "dama_ua", "diag", "lines") else 0) + (1 if ROLE in ("full", "both") else 0))
+        JUDGE_RESERVE_H = round(0.2 + 2 * n_rows * 2.2 / 3600, 2)
     R["settings"]["judge_reserve_h"] = JUDGE_RESERVE_H
     ROWS = {}
     if ROLE == "diag":
         ROWS.update(run_diag(convs, qs))
+    if ROLE == "lines":
+        ROWS.update(run_lines(convs, qs))
     if ROLE in ("dama", "both", "dama_ua"):
         R["settings"]["selectors"] = check_selectors()   # fail now if a selector is missing or does not load
         lines = dama_lines(convs, qs)
