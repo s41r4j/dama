@@ -650,14 +650,16 @@ def ce_scores(rows):
     m = AutoModelForSequenceClassification.from_pretrained(M.CE_ID, config=_config(M.CE_ID)).to(dev).eval()
     if dev == "cuda":
         m.half()
-    for r in rows:
-        out = []
-        for s in range(0, len(r["lines"]), 128):
-            b = tok([r["question"]] * len(r["lines"][s:s + 128]), r["lines"][s:s + 128], truncation=True, max_length=256,
+    from dama_model.contract import full_scores
+    for r in rows:                                   # only the lines the selector reads (same read cap): a fair comparison
+        keep = np.flatnonzero(r["cap"]).tolist()     # (2026-11-23; run C scored the whole pool, which favoured ce0)
+        lines, out = [r["lines"][j] for j in keep], []
+        for s in range(0, len(lines), 128):
+            b = tok([r["question"]] * len(lines[s:s + 128]), lines[s:s + 128], truncation=True, max_length=256,
                     padding=True, return_tensors="pt").to(dev)
             with torch.no_grad():
                 out += m(**b).logits.float().view(-1).cpu().tolist()
-        r["ce0"] = np.asarray(out)
+        r["ce0"] = full_scores(r["rrf"], r["cap"], 1 / (1 + np.exp(-np.asarray(out)))) if keep else np.asarray(r["rrf"], dtype=float)
     del m
     if dev == "cuda":
         torch.cuda.empty_cache()

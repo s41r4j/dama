@@ -47,7 +47,11 @@ V5.JUDGE_RESERVE_H = 0.2 if SMOKE else 0.8
 log, OUT, D, STATE, R = v0.log, v0.OUT, v0.D, v0.STATE, V5.R
 PROMPT = "P4"
 ARMS = [("ua1500", "synth_ua", 1500), ("a0_3000", "a0", 3000), ("dense1500", "dense", 1500), ("synth1500", "synth", 1500),
-        ("ua500", "synth_ua", 500)]
+        ("ua500", "synth_ua", 500), ("ce0_1500", "ce0", 1500)]       # ce0: the untrained base reranker over the pool (run 2)
+_want = [a for a in os.environ.get("DAMA_E2E_ARMS", "ua1500,a0_3000,dense1500,synth1500,ua500").split(",") if a]
+ARMS = [x for x in ARMS if x[0] in _want]
+if not ARMS or ARMS[0][0] != "ua1500":
+    raise ValueError(f"DAMA_E2E_ARMS must start with the base arm ua1500: {_want}")
 JUDGES = {"qwen": V5.JUDGE_ID, "llama": "unsloth/Llama-3.1-8B-Instruct"}
 SCORERS = sorted({m for _, m, _ in ARMS} & {"synth", "synth_ua"})
 if SMOKE:
@@ -101,6 +105,10 @@ def build_lines(items):
             raise RuntimeError(f"selector {m} scored {n} of {len(rows)} items")
     R["settings"]["selector_minutes"] = round((time.time() - t) / 60, 1)
     (M.M0 / "e2e_pools.jsonl").unlink()
+    if any(m == "ce0" for _, m, _ in ARMS):
+        t = time.time()
+        ce_scores(rows)
+        R["settings"]["ce0_minutes"] = round((time.time() - t) / 60, 1)
     Q, out = {q["qid"]: q for q in items}, {a: {} for a, _, _ in ARMS}
     for row in rows:
         q = Q[row["id"]]
@@ -109,10 +117,35 @@ def build_lines(items):
             if m == "a0":
                 ids = a0[row["id"]]
             else:
-                s = row["dense"] if m == "dense" else row[f"sel_{m}"]
+                s = row["dense"] if m == "dense" else row[f"sel_{m}"]   # sel_synth / sel_synth_ua / sel_ce0
                 ids = [row["dia"][i] for i in pack(s, row["cost"], b)]
             out[arm][row["id"]] = sorted(ids, key=pos.get)
     return out
+
+
+def ce_scores(rows):
+    """The untrained base reranker (the selector's starting point) on every pool line, pointwise (as BEAM run C)."""
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    from dama_model.selector import _config
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    tok = AutoTokenizer.from_pretrained(M.CE_ID)
+    m = AutoModelForSequenceClassification.from_pretrained(M.CE_ID, config=_config(M.CE_ID)).to(dev).eval()
+    if dev == "cuda":
+        m.half()
+    from dama_model.contract import full_scores
+    for r in rows:                                   # only the lines the selector reads (same read cap): a fair comparison
+        keep = np.flatnonzero(r["cap"]).tolist()     # (2026-11-23; run C scored the whole pool, which favoured ce0)
+        lines, out = [r["lines"][j] for j in keep], []
+        for s in range(0, len(lines), 128):
+            b = tok([r["question"]] * len(lines[s:s + 128]), lines[s:s + 128], truncation=True, max_length=256,
+                    padding=True, return_tensors="pt").to(dev)
+            with torch.no_grad():
+                out += m(**b).logits.float().view(-1).cpu().tolist()
+        r["sel_ce0"] = full_scores(r["rrf"], r["cap"], 1 / (1 + np.exp(-np.asarray(out)))) if keep else np.asarray(r["rrf"], dtype=float)
+    del m
+    if dev == "cuda":
+        torch.cuda.empty_cache()
 
 
 def evidence_all(q, ids):
