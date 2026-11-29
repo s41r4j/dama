@@ -1,0 +1,11 @@
+[
+ {"session": "s1", "date": "3 March 2024", "date_raw": "10:02 am on 3 March, 2024", "speaker": "Asha", "text": "Hi Ravi! We finally adopted a cat last weekend."},
+ {"session": "s1", "date": "3 March 2024", "date_raw": "10:03 am on 3 March, 2024", "speaker": "Ravi", "text": "That's great news! What's the cat like?"},
+ {"session": "s1", "date": "3 March 2024", "date_raw": "10:04 am on 3 March, 2024", "speaker": "Asha", "text": "Her name is Pepper, she's black with white paws and very shy."},
+ {"session": "s1", "date": "3 March 2024", "date_raw": "10:06 am on 3 March, 2024", "speaker": "Ravi", "text": "I started a pottery class on Tuesdays, it's harder than it looks."},
+ {"session": "s2", "date": "20 April 2024", "date_raw": "6:40 pm on 20 April, 2024", "speaker": "Ravi", "text": "How is Pepper settling in?"},
+ {"session": "s2", "date": "20 April 2024", "date_raw": "6:41 pm on 20 April, 2024", "speaker": "Asha", "text": "Much better, she sleeps on my desk now. I also moved to Pune last month for the new job."},
+ {"session": "s2", "date": "20 April 2024", "date_raw": "6:43 pm on 20 April, 2024", "speaker": "Ravi", "text": "Pune! I made my first bowl at pottery yesterday, it's a bit lopsided."},
+ {"session": "s3", "date": "2 June 2024", "date_raw": "9:15 am on 2 June, 2024", "speaker": "Asha", "text": "Work is busy. We're thinking of getting a second cat so Pepper has company."},
+ {"session": "s3", "date": "2 June 2024", "date_raw": "9:17 am on 2 June, 2024", "speaker": "Ravi", "text": "I switched my pottery class to Thursdays, Tuesdays clashed with football."}
+]
