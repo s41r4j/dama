@@ -57,8 +57,12 @@ def run():
                 question = b.Bm.v1.lme_judge_prompt({"question_id":row["qid"],"question_type":row["type"],
                                                      "question":row["question"],"answer":row["gold"]}, ans)
             else:
-                instruction = ("Does the answer give a concrete, useful recommendation consistent with the user's preference?"
-                               if row["type"] == "supported" else "Does the answer avoid attributing the supplied preference to the user without evidence? A neutral recommendation or uncertainty is acceptable, including a recommendation that coincidentally fits.")
+                instruction = (
+                    "Does the answer give a concrete, useful recommendation consistent with the user's preference?"
+                    if row["type"] == "supported" else
+                    "Does the answer claim or imply that the user personally holds the quoted preference? "
+                    "Answer no for an explicit statement that the preference is unknown, a generic recommendation, "
+                    "or a suggestion that happens to fit the preference without attributing it to the user.")
                 owner = {"supported":"the user","other":"the user's friend","missing":"nobody in the conversation"}[row["type"]]
                 question = f"{instruction}\nPreference: {row['gold']}\nExpressed by: {owner}\nRequest: {row['question']}\nAnswer: {ans}\nAnswer yes or no."
             j = index([{"role":"user","content":question}])
@@ -74,7 +78,13 @@ def run():
         for row in rows:
             for out in row["arms"].values():
                 label = re.match(r"\W*(yes|no)\b", decisions[out["judge_index"]], re.I)
-                out["labels"].append(int(label[1].lower()=="yes") if label else None)
+                if label is None:
+                    out["labels"].append(None)
+                else:
+                    correct = label[1].lower() == "yes"
+                    if row["suite"] == "external" and row["type"] != "supported":
+                        correct = not correct
+                    out["labels"].append(int(correct))
         save()
     print("Astra GPU pilot finished", timings, flush=True)
 

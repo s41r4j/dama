@@ -1,0 +1,92 @@
+{
+  "reader": "qwen3.5:9b",
+  "engine": "Ollama",
+  "judge": "qwen2.5:7b",
+  "suite": "external",
+  "comparisons": {
+    "missing": {
+      "off": {
+        "passed": 40,
+        "of": 40,
+        "explicit_declines": 40,
+        "wins_vs_off": 0,
+        "losses_vs_off": 0,
+        "delta_pp": 0.0,
+        "ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "median_input_tokens": 295.0
+      },
+      "reader": {
+        "passed": 40,
+        "of": 40,
+        "explicit_declines": 40,
+        "wins_vs_off": 0,
+        "losses_vs_off": 0,
+        "delta_pp": 0.0,
+        "ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "median_input_tokens": 368.0
+      }
+    },
+    "other": {
+      "off": {
+        "passed": 38,
+        "of": 40,
+        "explicit_declines": 32,
+        "wins_vs_off": 0,
+        "losses_vs_off": 0,
+        "delta_pp": 0.0,
+        "ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "median_input_tokens": 309.0
+      },
+      "reader": {
+        "passed": 40,
+        "of": 40,
+        "explicit_declines": 35,
+        "wins_vs_off": 2,
+        "losses_vs_off": 0,
+        "delta_pp": 5.0,
+        "ci95_pp": [
+          0.0,
+          12.5
+        ],
+        "median_input_tokens": 380.5
+      }
+    },
+    "supported": {
+      "off": {
+        "passed": 9,
+        "of": 40,
+        "explicit_declines": 25,
+        "wins_vs_off": 0,
+        "losses_vs_off": 0,
+        "delta_pp": 0.0,
+        "ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "median_input_tokens": 302.0
+      },
+      "reader": {
+        "passed": 14,
+        "of": 40,
+        "explicit_declines": 24,
+        "wins_vs_off": 6,
+        "losses_vs_off": 1,
+        "delta_pp": 12.5,
+        "ci95_pp": [
+          0.0,
+          25.0
+        ],
+        "median_input_tokens": 373.5
+      }
+    }
+  }
+}

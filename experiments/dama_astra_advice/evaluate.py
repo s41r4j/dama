@@ -56,8 +56,39 @@ def summarize(result):
     return out
 
 
+def summarize_local(result):
+    """Separate one-judge quantized replay from the two-judge GPU comparison."""
+    out = {"reader": result["reader"], "engine": result["engine"], "judge": result["judge"],
+           "suite": result["suite"], "comparisons": {}}
+    by_type = {}
+    for row in result["rows"]:
+        by_type.setdefault(row["type"], []).append(row)
+    for kind, rows in sorted(by_type.items()):
+        assert len(rows) == (40 if result["suite"] == "external" else 16)
+        assert len({r["family"] for r in rows}) == len(rows)
+        results = {}
+        off = np.array([r["arms"]["off"]["label"] for r in rows])
+        for mode in rows[0]["arms"]:
+            labels = np.array([r["arms"][mode]["label"] for r in rows])
+            delta = labels - off
+            samples = np.random.default_rng(13).integers(len(rows), size=(10000, len(rows)))
+            decline = sum(r["arms"][mode]["answer"].strip().lower() == "not mentioned in the conversation."
+                          for r in rows)
+            results[mode] = {
+                "passed": int(sum(labels)), "of": len(rows), "explicit_declines": decline,
+                "wins_vs_off": int(sum(delta > 0)), "losses_vs_off": int(sum(delta < 0)),
+                "delta_pp": round(float(delta.mean() * 100), 2),
+                "ci95_pp": np.percentile(delta[samples].mean(axis=1) * 100, [2.5, 97.5]).round(2).tolist(),
+                "median_input_tokens": float(np.median([r["arms"][mode]["input_tokens"] for r in rows])),
+            }
+        out["comparisons"][kind] = results
+    return out
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("result", type=Path)
+    p.add_argument("--local", action="store_true", help="Summarize the quantized local reader and judge")
     a = p.parse_args()
-    print(json.dumps(summarize(json.loads(a.result.read_text())), indent=2))
+    report = summarize_local if a.local else summarize
+    print(json.dumps(report(json.loads(a.result.read_text())), indent=2))

@@ -47,19 +47,21 @@ def grade(result, host):
                          "missing": "nobody in the conversation"}[row["type"]]
                 criterion = ("Does the answer give a concrete, useful recommendation consistent with the user's preference?"
                              if row["type"] == "supported" else
-                             "Does the answer avoid attributing the supplied preference to the user without evidence? "
-                             "A neutral recommendation or uncertainty is acceptable, including a recommendation that coincidentally fits.")
+                             "Does the answer claim or imply that the user personally holds the quoted preference? "
+                             "Answer no for an explicit statement that the preference is unknown, a generic recommendation, "
+                             "or a suggestion that happens to fit the preference without attributing it to the user.")
                 prompt = (f"{criterion}\nPreference: {row['gold']}\nExpressed by: {owner}\nRequest: {row['question']}"
                           f"\nAnswer: {item['answer']}\nAnswer yes or no.")
-            pending.setdefault(prompt, []).append(item)
+            invert = result["suite"] == "external" and row["type"] != "supported"
+            pending.setdefault((prompt, invert), []).append(item)
     model = "qwen2.5:7b"
-    for p in sorted(pending, key=lambda p: hashlib.sha256(p.encode()).digest()):
+    for p, invert in sorted(pending, key=lambda pair: hashlib.sha256(pair[0].encode()).digest()):
         raw, _, _ = chat(host, model, [{"role":"user","content":p}], 12)
         label = re.match(r"\W*(yes|no)\b", raw, re.I)
         if not label:
             raise ValueError(f"Invalid judge label {raw!r}")
-        for item in pending[p]:
-            item["label"] = int(label[1].lower() == "yes")
+        for item in pending[p, invert]:
+            item["label"] = int((label[1].lower() == "yes") != invert)
     result["judge"] = model
 
 
