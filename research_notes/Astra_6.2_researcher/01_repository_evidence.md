@@ -1,0 +1,42 @@
+# What DAMA has established
+
+### Two implementations matter
+
+The main checkout's agent stores verbatim episodes in a scoped SQLite store and can track derived facts and validity dates. There is already an event ledger with a writer, a query router and date/count operators. Fable's retrospective records that its tested ledger variants failed to earn a place. Any temporal-memory proposal should explain which failure it addresses before paying to extract all sessions again. [Store](../../code/dama_agent/store.py) · [Ledger](../../code/dama_agent/ledger.py) · [v6 retrospective](../Fable_5.2_researcher/01_dama_v6_study.md)
+
+The newer research API accepts turns with IDs, sessions, speakers and dates. Its dense key includes up to 200 characters of the preceding turn in the same session. A question retrieves candidates through dense search, BM25 and entity matches (256, 32 and 16 candidates before overlap). Reciprocal-rank order determines which lines the selector reads under a nominal 14K allowance, with capped per-line costs. The encoder scores windows in chronological order. The packer greedily selects by score under 1,500 budgeted tokens, then presents the chosen turns chronologically with source IDs and time annotations. The reader is a separate model. The release used a Qwen3.5-9B reader in the end-to-end experiments. [Memory API](../../.claude/worktrees/fable-5.2-research/code/dama_model/memory.py) · [Selector input contract](../../.claude/worktrees/fable-5.2-research/code/dama_model/contract.py) · [Packer](../../.claude/worktrees/fable-5.2-research/code/dama_model/metrics.py)
+
+Two code details affect future comparisons. The line budget is counted before time annotations and prompt headers, so measure actual reader-tokenizer input as well. The release API invalidates its index after turns are added and rebuilds on the next read. Its dense search uses a matrix-vector product over stored vectors. An application that alternates writes and questions can experience index cost repeatedly. A warm timing on a completed history does not measure this case. [Release read and write paths](../../.claude/worktrees/fable-5.2-research/code/dama_model/memory.py) · [Candidate search](../../.claude/worktrees/fable-5.2-research/code/dama_agent/hybrid.py)
+
+### Which results bear weight
+
+| Evidence | Interpretation |
+|---|---|
+| Run 3 on LongMemEval dev scored 80.7 for DAMA, 78.0 for whole-history dense RAG and 74.1 for hybrid order. LoCoMo categories 1–4 scored 85.2, 80.2 and 80.2. | DAMA's gain over hybrid order holds under each judge. Its gain over raw-history RAG on LongMemEval remains uncertain. [Run 3](../../.claude/worktrees/fable-5.2-research/experiments/dama_e2e_2026-11-22/README.md) |
+| On BEAM-500K dev, DAMA beat dense retrieval by 4.0 points [2.3, 5.8] on 700 questions. Giving the reader annotated evidence instead of DAMA's packet gained 8.0 [4.6, 11.6] on 629 questions with evidence. | Eight points is observed headroom for this oracle comparison. Oracle packets also change length and distractors. The number is neither a recoverable gain estimate nor a pure measure of recall. [Run B](../../.claude/worktrees/fable-5.2-research/experiments/dama_beam_2026-11-14/BEAM_RESULTS_B.md) |
+| Recomputed from the saved runs, DAMA scored 45.92 versus MemSifter's 42.79 on the 530 predeclared BEAM dev questions across 53 conversations. The paired conversation-bootstrap difference was +3.13 [0.74, 5.44]. | The tested adapter force-closed 451 rankings at 4,096 tokens. MemSifter led by 9.4 points on abstention in an exploratory breakdown. A larger reasoning cap merits a fixed-subset sensitivity check before a broad competitive claim. [Evaluator and protocol](../../.claude/worktrees/fable-5.2-research/experiments/dama_beam_2026-11-14/README.md) |
+| The larger candidate pool and read cap produced +0.1 [−1.4, 1.5] on 1,060 BEAM dev questions. Asking the reader to make notes scored +0.8 [−1.3, 2.8]. An offline user-first packing policy gained 5.7 evidence-share points and missed its predeclared gate. | Bigger search, extra reasoning instructions and speaker priority have each had a fair first test. A successor needs a different mechanism and a matched control. [Pool ablation](../../.claude/worktrees/fable-5.2-research/experiments/dama_beam_2026-11-14/BEAM_RESULTS_C.md) · [Reader and packing experiments](../../.claude/worktrees/fable-5.2-research/experiments/dama_beam_2026-11-14/README.md) |
+| The proposed gold-answer training label scored 0.476 pooled AUROC against its 0.75 gate. The release confidence flag also lacked a qualifying dev threshold. | Funding another round of either method requires a new label or calibration test. A high selector score alone is weak justification for telling the reader to abstain. [Pilot](../../.claude/worktrees/fable-5.2-research/experiments/dama_p0_2026-11-24/README.md) · [Flag rule](../../.claude/worktrees/fable-5.2-research/experiments/dama_release_2026-11-27/README.md) |
+
+### Where training changes the answer
+
+I joined the saved `out_anon2` trained and pretrained arms by question ID. I kept ordinary LoCoMo categories 1–4 and LongMemEval questions with an evidence annotation, excluded the abstention suffix, and compared `correct_mean` (0, 0.5 or 1). “All” means every annotated turn ID is in the packet. This descriptive analysis reuses dev data. Inclusion of all IDs cannot establish sufficiency or causality. [Saved paired answers](../../.claude/worktrees/fable-5.2-research/experiments/dama_e2e_2026-11-22/out_anon2/paper/methods)
+
+| All annotated turns in packet | Questions | DAMA wins | Base wins | Ties |
+|---|---:|---:|---:|---:|
+| Both selectors | 378 | 17 | 23 | 338 |
+| DAMA only | 29 | 10 | 1 | 18 |
+| Base only | 7 | 0 | 1 | 6 |
+| Neither selector | 41 | 6 | 6 | 29 |
+
+The 29 questions support a missing-evidence experiment. The 40 score changes when both packets included all annotated turns support a separate distractor and evidence-use experiment. Either result could also reflect partial support, answer variation or judging. Holding the question and packet fixed while changing one element is how to distinguish these explanations.
+
+### One failure a reader can inspect
+
+In the separate `out_anon3` DAMA arm, LongMemEval's 20 preference questions earned 5 total points from the mean of the two judges. Thirteen packets included every annotated turn and five of those answers began “Not mentioned.” One packet contained the user's request for Netflix stand-up with storytelling like John Mulaney's, yet the model declined to suggest what to watch. The existing assistant prompt already asks it to use preferences. A useful experiment must test source attribution and actual use beyond adding another generic reminder. Perfectly fixing the five declines alone could move the 218-question benchmark by at most 2.3 points, and less if either judge already gave credit. [Saved example](../../.claude/worktrees/fable-5.2-research/experiments/dama_e2e_2026-11-22/out_anon3/paper/methods/e2e_ua1500.jsonl) · [Reader instructions](../../.claude/worktrees/fable-5.2-research/code/dama_model/memory.py)
+
+### What changed on November 29
+
+The cost analysis measures packet tokens against full histories. Medians were 1,495 versus 28,167 on LoCoMo, and 1,492 versus 103,023 on LongMemEval. Across 518 questions, the shortest and longest history groups had median warm packet times of 630 and 653 ms. The observed history range was 16,934–110,742 tokens, with four shared LoCoMo histories and 218 LongMemEval histories. Differences between groups mix history length with benchmark and line length. The data do not establish constant-time search or million-token latency. Median index build was 3.7 s across 222 histories. I also counted 518 matching packet records in the release run. [Cost output](../../.claude/worktrees/fable-5.2-research/experiments/dama_cost_2026-11-29/out/cost_latency.json) · [Release results](../../.claude/worktrees/fable-5.2-research/experiments/dama_release_2026-11-27/out_rel3/release_e2e.json)
+
+LongMemEval-M already has a protocol comparing the same 218 dev questions with much longer distractor histories. At review time the directory contained the protocol and no completed results. Use its aggregate outcomes under the existing leakage controls. The held-out LongMemEval questions and BEAM-1M remain reserved for confirmation. [Distractor protocol](../../.claude/worktrees/fable-5.2-research/experiments/dama_lmem_2026-11-29/README.md) · [Freeze plan](../Fable_5.2_researcher/04_roadmap.md)
