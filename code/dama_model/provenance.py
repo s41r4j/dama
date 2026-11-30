@@ -1,5 +1,6 @@
 """Select and verify a source turn before using a personal preference."""
 import json
+import re
 
 PLAN_TOKENS = 192
 NO_PREFERENCE = "I don't have a confirmed preference from you for this request."
@@ -22,6 +23,10 @@ def plan_messages(question, turns):
 
 def grounded_source(raw, turns):
     """Require a real user turn and exact quote. Ownership within a turn is a model judgment."""
+    if isinstance(raw, str):
+        fenced = re.fullmatch(r"\s*```(?:json)?\s*(.*?)\s*```\s*", raw, re.DOTALL | re.IGNORECASE)
+        if fenced:
+            raw = fenced[1]
     try:
         decision = json.loads(raw)
     except (TypeError, ValueError):
@@ -50,3 +55,13 @@ def recommendation_messages(question, source):
                 "request": question,
                 "source": {key: source[key] for key in ("dia", "date", "speaker", "text")},
             }, ensure_ascii=False)}]
+
+
+def contextual_recommendation_messages(question, source, packet):
+    messages = recommendation_messages(question, source)
+    messages[0]["content"] += (
+        " The remaining memory may contain useful factual details for this request. "
+        "Use it to tailor the answer to the request while using only the confirmed source for personal preferences."
+    )
+    messages[1]["content"] += "\n\nAdditional conversation context:\n" + packet
+    return messages

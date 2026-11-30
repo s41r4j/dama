@@ -30,7 +30,10 @@ from dama_model.advice import ADVICE_MODES, ADVICE_RULE, advice_request, recover
 
 from dama_model.contract import LINE_CAP, POOL_CAP, full_scores, read_cap, strip_id
 from dama_model.metrics import pack
-from dama_model.provenance import NO_PREFERENCE, PLAN_TOKENS, grounded_source, plan_messages, recommendation_messages
+from dama_model.provenance import (
+    NO_PREFERENCE, PLAN_TOKENS, contextual_recommendation_messages, grounded_source,
+    plan_messages, recommendation_messages,
+)
 
 EMBED_ID = "BAAI/bge-small-en-v1.5"
 BGE_PREFIX = "Represent this sentence for searching relevant passages: "
@@ -302,12 +305,19 @@ class DamaMemory:
             *, packet: dict | None = None) -> dict:
         """generate(messages, max_new) -> text (any chat LLM; the runs used Qwen3.5-9B, temperature 0, no thinking)."""
         pk = self.packet(question, style) if packet is None else packet
-        if self.advice_mode == "provenance" and advice_request(question, style):
+        if self.advice_mode in ("provenance", "provenance_context") and advice_request(question, style):
             with self._lock:
                 turns = [self._turn_by_id[d] for d in pk["ids"]]
             raw_plan = generate(plan_messages(question, turns), PLAN_TOKENS)
             source, status = grounded_source(raw_plan, turns)
-            raw = generate(recommendation_messages(question, source), READER_MAX_NEW[style]) if source else NO_PREFERENCE
+            if source is None:
+                raw = NO_PREFERENCE
+            else:
+                messages = (
+                    contextual_recommendation_messages(question, source, pk["text"])
+                    if self.advice_mode == "provenance_context" else recommendation_messages(question, source)
+                )
+                raw = generate(messages, READER_MAX_NEW[style])
             return {"answer": parse_answer(raw), "raw": raw, "packet": pk, "provenance": status,
                     "source_id": source["dia"] if source else None}
         raw = generate(self.messages(question, style, current_date, pk), READER_MAX_NEW[style])

@@ -37,6 +37,14 @@ def run():
     result = {"devices": devices, "reader": reader, "judges": judges,
               "input_sha256": hashlib.sha256(data).hexdigest(), "timings": {}, "rows": rows}
     output = Path("/kaggle/working/provenance_results.json")
+    replay_input = "__REPLAY_INPUTS__"
+    replay = {}
+    if replay_input:
+        previous = json.loads(gzip.decompress(base64.b64decode(replay_input)))
+        assert previous["stage"] == "complete" and previous["input_sha256"] == result["input_sha256"]
+        replay = {r["qid"]: r for r in previous["rows"]}
+        assert set(replay) == {r["qid"] for r in rows}
+        output = output.with_name("provenance_context_results.json")
 
     def save(stage):
         result["stage"] = stage
@@ -65,20 +73,37 @@ def run():
         if not srv.start():
             raise RuntimeError("Reader startup failed")
         cli = b.Cli(reader, 8016, conc=24)
-        baseline = [(r, arm, packet) for r in rows for arm, packet in r["arms"].items()]
-        replies = infer(cli, "same_packet_baselines", [p for _, _, p in baseline], 400)
-        for (row, arm, _), (raw, tokens, _) in zip(baseline, replies):
-            row["arms"][arm] = {"answer": parse(raw), "tokens": tokens, "labels": []}
-        plans = infer(cli, "source_selection", [plan_messages(r["question"], r["turns"]) for r in rows], PLAN_TOKENS)
+        packets = [r["arms"]["off"][1]["content"].rsplit("\n\nCURRENT DATE:", 1)[0].removeprefix("MEMORY:\n")
+                   for r in rows]
+        if replay:
+            counted = infer(cli, "source_prompt_token_replay", [plan_messages(r["question"], r["turns"]) for r in rows],
+                            PLAN_TOKENS)
+            plans = [(replay[r["qid"]]["plan"]["raw"], tokens, ms) for r, (_, tokens, ms) in zip(rows, counted)]
+            for r in rows:
+                r["arms"] = replay[r["qid"]]["arms"]
+        else:
+            baseline = [(r, arm, packet) for r in rows for arm, packet in r["arms"].items()]
+            replies = infer(cli, "same_packet_baselines", [p for _, _, p in baseline], 400)
+            for (row, arm, _), (raw, tokens, _) in zip(baseline, replies):
+                row["arms"][arm] = {"answer": parse(raw), "tokens": tokens, "labels": []}
+            plans = infer(cli, "source_selection", [plan_messages(r["question"], r["turns"]) for r in rows], PLAN_TOKENS)
         followups, accepted = [], []
-        for row, (raw, tokens, _) in zip(rows, plans):
+        mode = "provenance_context" if replay else "provenance"
+        for row, (raw, tokens, _), packet in zip(rows, plans, packets):
             source, status = grounded_source(raw, row["turns"])
-            row["plan"] = {"status": status, "source_id": source["dia"] if source else None, "raw": raw}
+            plan = {"status": status, "source_id": source["dia"] if source else None, "raw": raw, "tokens": tokens}
+            if replay:
+                row["plan"] = replay[row["qid"]]["plan"]
+                row["context_plan"] = plan
+            else:
+                row["plan"] = plan
             candidate = {"answer": NO_PREFERENCE, "tokens": tokens, "labels": []}
-            row["arms"]["provenance"] = candidate
+            row["arms"][mode] = candidate
             if source is not None:
                 accepted.append(candidate)
-                followups.append(recommendation_messages(row["question"], source))
+                followups.append(
+                    contextual_recommendation_messages(row["question"], source, packet)
+                    if replay else recommendation_messages(row["question"], source))
         for candidate, (raw, tokens, _) in zip(accepted, infer(cli, "grounded_answers", followups, 400)):
             candidate.update(answer=parse(raw), tokens=candidate["tokens"] + tokens)
         for row in rows:
@@ -90,6 +115,8 @@ def run():
     grading = []
     for row in rows:
         for arm, item in row["arms"].items():
+            if replay and arm != mode:
+                continue
             if row["suite"] == "lme":
                 prompt = b.Bm.v1.lme_judge_prompt(
                     {"question_id": row["qid"], "question_type": row["type"],

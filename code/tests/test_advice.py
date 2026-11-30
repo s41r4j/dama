@@ -131,6 +131,9 @@ def test_provenance_rejects_wrong_role_and_invalid_quote():
     assert grounded_source('{"source_id":"foreign","quote":"comedy"}', history) == (None, "invalid_source")
     assert grounded_source('["s:5", "comedy"]', history) == (None, "malformed")
     assert grounded_source('{"source_id":null,"quote":null}', history) == (None, "no_source")
+    wrapped = '```json\n{"source_id":"s:5","quote":"stand-up comedy shows"}\n```'
+    assert grounded_source(wrapped, history) == (history[-1], "accepted")
+    assert grounded_source(wrapped + "prose", history) == (None, "malformed")
 
 
 def test_provenance_reader_gets_only_checked_turn():
@@ -154,3 +157,20 @@ def test_provenance_reader_gets_only_checked_turn():
     result = mem.ask(q, lambda *_: '{"source_id":"s:1","quote":"travel"}', "assistant")
     assert result["answer"] == NO_PREFERENCE
     assert result["provenance"] == "invalid_source"
+
+
+def test_contextual_provenance_preserves_packet_after_source_validation():
+    from dama_model.provenance import PLAN_TOKENS
+    fake = FakeTier1()
+    mem = DamaMemory(fake.embed, fake.embed, turns=turns(), advice_mode="provenance_context")
+    def generate(messages, cap):
+        if cap == PLAN_TOKENS:
+            return '{"source_id":"s:5","quote":"stand-up comedy shows"}'
+        content = messages[-1]["content"]
+        assert "Additional conversation context" in content and "I enjoy kayaking" in content
+        assert '"dia": "s:5"' in content
+        return "ANSWER: Try a storytelling special."
+
+    answer = mem.ask("Can you recommend comedy shows?", generate, "assistant")
+    assert answer["source_id"] == "s:5"
+    assert answer["answer"] == "Try a storytelling special."

@@ -1,7 +1,7 @@
 """A bounded second lookup for the user's own words on advice questions."""
 import re
 
-ADVICE_MODES = ("off", "reader", "lookup", "both", "provenance")
+ADVICE_MODES = ("off", "reader", "lookup", "both", "provenance", "provenance_context")
 _REQUEST = re.compile(
     r"\b(?:recommend(?:ation|ations)?|suggest(?:ion|ions)?|tips?|advice|"
     r"ideas? for|how (?:can|should|could) I|what (?:can|should|could) I|"

@@ -46,23 +46,30 @@ def summarize(result):
     assert len({r["qid"] for r in rows}) == len(rows) == 176
     groups["guardrails"] = [r for r in external if r["type"] in CONTROLS]
     groups["lme_routed"] = natural
+    contextual = "provenance_context" in rows[0]["arms"]
+    arms = (*ARMS, "provenance_context") if contextual else ARMS
     report = {k: result[k] for k in ("devices", "reader", "judges", "timings", "input_sha256")}
     report["groups"] = {}
     for name, group in groups.items():
         report["groups"][name] = {
             "questions": len(group),
             "families": len({r["family"] for r in group}),
-            "mean_score_pct": {a: round(float(np.mean([value(r, a) for r in group]) * 100), 2) for a in ARMS},
+            "mean_score_pct": {a: round(float(np.mean([value(r, a) for r in group]) * 100), 2) for a in arms},
             "mean_reader_input_tokens": {a: round(float(np.mean([r["arms"][a]["tokens"] for r in group])), 1)
-                                         for a in ARMS},
+                                         for a in arms},
             "declines": {a: sum(r["arms"][a]["answer"].casefold().strip(" .") in {
                 "i don't have a confirmed preference from you for this request", "not mentioned in the conversation"}
-                for r in group) for a in ARMS},
+                for r in group) for a in arms},
             "selection_status": dict(Counter(r["plan"]["status"] for r in group)),
             "source_ids": dict(Counter(str(r["plan"]["source_id"]) for r in group)),
             "provenance_minus_reader": compare(group, "provenance", "reader"),
             "provenance_minus_off": compare(group, "provenance", "off"),
         }
+        if contextual:
+            summary = report["groups"][name]
+            summary["context_minus_source_only"] = compare(group, "provenance_context", "provenance")
+            summary["context_minus_reader"] = compare(group, "provenance_context", "reader")
+            summary["context_selection_status"] = dict(Counter(r["context_plan"]["status"] for r in group))
     support = report["groups"]["supported"]["provenance_minus_reader"]["ci95_pp"][0]
     guardrail = report["groups"]["guardrails"]["provenance_minus_reader"]["ci95_pp"][0]
     missing = report["groups"]["missing"]["selection_status"].get("accepted", 0)

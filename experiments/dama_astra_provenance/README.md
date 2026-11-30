@@ -26,3 +26,21 @@ Generate the private kernel with prepare.py using the same public input files as
 - Input SHA-256 for 176 rows: `8ab99afdebabcc293dfedacd9084bec3e4ad8550864d185f2d73d0680e3c11ea`.
 - 76 repository tests passed locally. 13 targeted tests passed on `ssa` in 2.80 s. The shared host test used the existing 80% RAM/disk guard, a 25%-of-one-core CPU quota, a 256 MiB memory limit, zero additional swap and a 45 s limit.
 - Private two-T4 run: [dama-astra-provenance](https://www.kaggle.com/code/anonymousus3r/dama-astra-provenance), with a two-hour session limit.
+
+## First GPU run
+
+| Cases | Count | Original P4 | Advice instructions | Checked source only |
+|---|---:|---:|---:|---:|
+| Supported preference | 40 | 32.50% | 71.25% | 92.50% |
+| Quoted friend | 40 | 100.00% | 77.50% | 100.00% |
+| Withdrawn preference | 40 | 97.50% | 86.25% | 100.00% |
+| Missing preference | 40 | 100.00% | 100.00% | 100.00% |
+| Routed LongMemEval-S dev | 16 | 25.00% | 28.13% | 21.88% |
+
+Against the advice instructions, the paired change was +21.25 pp [7.50, 35.00] on supported cases and +12.08 pp [6.67, 17.92] on the combined controls. The source model chose the intended source on all 40 supported cases and returned no source on all 120 controls. The constructed-suite gate passed. On natural LongMemEval packets the change was −6.25 pp [−34.38, 21.88]. The result supports the controlled attribution claim. Keep the mode opt-in given the unresolved natural-history performance and the extra model call.
+
+The replay exposed three types of failures. An exact quote could be valid and irrelevant, as in a data-analysis preference selected for a question about staying in touch with colleagues. A valid quote alone could omit an important fact, as in advice about room layout reduced to a taste for brass knobs. One valid JSON object wrapped in Markdown also failed the original strict parser. [First run summary](gpu_summary.json)
+
+## Diagnostic follow-up
+
+The follow-up uses the same 176 inputs, saved source decisions and historical arm results. It tests generating from the checked source plus the original packet. The reader is asked to use the surrounding turns for supporting facts and rely on the checked source for personalization. The parser now accepts a single JSON code fence. Record the affected case separately because it changes source acceptance. This is a post-hoc ablation for diagnosing natural-history failures. The original comparison remains the primary result. Measure the reader token cost of restoring context.

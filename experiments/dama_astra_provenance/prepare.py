@@ -53,6 +53,7 @@ def main():
     parser = argparse.ArgumentParser()
     for name in ("release", "lme", "prefeval", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--replay", type=Path, help="Completed first-run JSON for the context ablation")
     args = parser.parse_args()
     archived = natural(args)
     expected = json.loads((args.release / "experiments/dama_release_2026-11-27/expected_ua1500.json").read_text())
@@ -72,8 +73,10 @@ def main():
     provenance = (ROOT / "code/dama_model/provenance.py").read_text()
     args.output.mkdir(parents=True, exist_ok=True)
     encoded = base64.b64encode(gzip.compress(data, mtime=0)).decode()
+    replay = base64.b64encode(gzip.compress(args.replay.read_bytes(), mtime=0)).decode() if args.replay else ""
     (args.output / "provenance_gpu.py").write_text(
-        source.replace("__PROVENANCE_SOURCE__", provenance).replace("__PACKED_INPUTS__", encoded))
+        source.replace("__PROVENANCE_SOURCE__", provenance).replace("__PACKED_INPUTS__", encoded)
+        .replace("__REPLAY_INPUTS__", replay))
     print(len(rows), "rows; SHA-256", hashlib.sha256(data).hexdigest())
 
 
