@@ -128,6 +128,8 @@ class HybridConfig:
     rrf_k: int = 60
     features: str = "v1"             # "v1": the 5 DAMA-H features; "v2": FEATURES_V2 (the prior must be fitted on the same set)
     rescored_first: bool = True      # pack re-scored candidates before un-rescored ones (their scores are not comparable)
+    sel_pool_cap: int = 14000        # selector stage only (dama_model.contract): tokens of pool lines the selector reads
+    sel_line_cap: int = 200          # ... a long line counting at most this much
 
 
 class HybridReader:
@@ -137,23 +139,27 @@ class HybridReader:
     scorer(queries, docs) -> calibrated probabilities for the (query, doc) pairs (the cross-encoder); optional.
     prior: anything with predict_proba(features) (sklearn LogisticRegression on FEATURES); optional.
     """
-    def __init__(self, encode_query, scorer=None, prior=None, config: HybridConfig | None = None):
-        self.encode_query, self.scorer, self.prior = encode_query, scorer, prior
+    def __init__(self, encode_query, scorer=None, prior=None, config: HybridConfig | None = None, selector=None):
+        """selector (optional, default off): the DAMA-M selector stage, replacing prior order + cross-encoder. A callable
+        items -> (keep-probabilities per item, evidence-present probability per item), e.g.
+        `lambda items: model.score_many(items, with_window=True)`; it reads `sel_texts` (dama_model.contract format)."""
+        self.encode_query, self.scorer, self.prior, self.selector = encode_query, scorer, prior, selector
         self.cfg = config or HybridConfig()
         self.sparse = SparseIndex()
         self._vec = None                 # growable (capacity, d) buffer
         self.n = 0
-        self.texts, self.pair_texts, self.ntok, self.prev, self.next = [], [], [], [], []
+        self.texts, self.pair_texts, self.ntok, self.prev, self.next, self.sel_texts = [], [], [], [], [], []
         self.speakers = []
         self.loglen = array("f")
         self.has_time = array("f")
         self.ms_per_pair: float | None = None
 
     # ------------------------------------------------------------------ write
-    def add(self, texts, vecs, *, pair_texts=None, ntok=None, prev=None, speakers=None):
+    def add(self, texts, vecs, *, pair_texts=None, ntok=None, prev=None, speakers=None, sel_texts=None):
         """texts: what the packet shows; vecs: their dense vectors; pair_texts: what the cross-encoder reads (default
         texts); ntok: token cost of each line in a packet (default len/4); prev: index of the previous turn of the same
-        session (-1 = none; default: no neighbours); speakers: who said each turn (v2 feature speaker_in_query)."""
+        session (-1 = none; default: no neighbours); speakers: who said each turn (v2 feature speaker_in_query);
+        sel_texts: each line in the selector's format (dama_model.contract.format_line; default texts)."""
         vecs = np.asarray(vecs, dtype=np.float32)
         m = len(texts)
         if self._vec is None:
@@ -165,6 +171,7 @@ class HybridReader:
         self.n += m
         self.texts += list(texts)
         self.pair_texts += list(pair_texts if pair_texts is not None else texts)
+        self.sel_texts += list(sel_texts if sel_texts is not None else texts)
         self.ntok += list(ntok if ntok is not None else [max(1, len(t) // 4) for t in texts])
         start = len(self.prev)
         self.prev += list(prev if prev is not None else [-1] * m)
@@ -249,7 +256,11 @@ class HybridReader:
             t = time.perf_counter()
             p = self.prior_p(feats).astype(np.float64)
             T["prior"] = (time.perf_counter() - t) * 1000
-            states.append({"q": q, "idx": idx, "p": p, "T": {"embed": t_embed, **T}, "rescored": 0, "resc": np.zeros(len(idx), dtype=bool)})
+            states.append({"q": q, "idx": idx, "p": p, "T": {"embed": t_embed, **T}, "rescored": 0, "resc": np.zeros(len(idx), dtype=bool),
+                           "rrf": feats[:, 2] if len(idx) else np.zeros(0, dtype=np.float32)})
+        if self.selector is not None:
+            self._select(states, c)
+            return [self._pack(s, c) for s in states]
         # one cross-encoder batch for every request's top N
         n = c.rerank_n if self.scorer is not None else 0
         if n and c.deadline_ms is not None:
@@ -275,6 +286,26 @@ class HybridReader:
                     s["T"]["rerank"] = ms / len(states)
         return [self._pack(s, c) for s in states]
 
+    def _select(self, states, c: HybridConfig):
+        """DAMA-M stage (dama_model.contract): per request, the pool lines within the read cap, in date order, scored
+        together in one batch; the rest rank below them in rrf order. Sets s["p"], s["resc"] (= read) and the
+        evidence-present probability."""
+        from dama_model.contract import full_scores, read_cap
+        t = time.perf_counter()
+        items, caps = [], []
+        for s in states:
+            order = np.argsort(s["idx"], kind="stable")              # date order: lines are stored in time order
+            s["idx"], s["rrf"] = s["idx"][order], s["rrf"][order]
+            cap = read_cap(s["rrf"], [self.ntok[int(i)] for i in s["idx"]], c.sel_pool_cap, c.sel_line_cap)
+            caps.append(cap)
+            items.append((s["q"], [self.sel_texts[int(i)] for i in s["idx"][cap]]))
+        probs, win = self.selector(items) if items else ([], [])
+        ms = (time.perf_counter() - t) * 1000
+        for s, cap, pr, w in zip(states, caps, probs, win):
+            s["p"] = full_scores(s["rrf"], cap, pr) if len(s["idx"]) else np.zeros(0)
+            s["resc"], s["rescored"], s["evidence_p"] = cap, int(cap.sum()), float(w)
+            s["T"]["select"] = ms / len(states)
+
     def _pack(self, s: dict, c: HybridConfig) -> dict:
         t = time.perf_counter()
         idx, p = s["idx"], s["p"]
@@ -299,4 +330,5 @@ class HybridReader:
         s["T"]["pack"] = (time.perf_counter() - t) * 1000
         return {"ids": sorted(chosen), "order": chosen, "p": [pmap.get(i) for i in chosen], "tokens": used,
                 "pool": len(idx), "admitted": int(len(adm)), "rescored": s["rescored"], "budget_limited": admitted_tokens > c.budget_tokens,
-                "stages_ms": {k: round(v, 3) for k, v in s["T"].items()}, "ms": round(sum(s["T"].values()), 3)}
+                "stages_ms": {k: round(v, 3) for k, v in s["T"].items()}, "ms": round(sum(s["T"].values()), 3),
+                **({"evidence_p": s["evidence_p"]} if "evidence_p" in s else {})}

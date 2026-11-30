@@ -142,3 +142,51 @@ if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
             fn(); print("ok", name)
+
+
+# ------------------------------------------------------------------ DAMA-M selector stage (2026-11-17)
+def test_selector_stage_reads_capped_lines_in_date_order_and_packs_by_its_scores():
+    seen = []
+
+    def sel(items):                                        # keep lines about Caroline; evidence-present 0.9
+        seen.extend(items)
+        return [np.array([0.95 if "Caroline" in x else 0.05 for x in lines]) for _, lines in items], [0.9] * len(items)
+    sel_texts = [f"(1 May 2023) user: {d}" for d in DOCS]
+    r = HybridReader(lambda qs: FAKE.embed(qs, query=True), config=HybridConfig(budget_tokens=40), selector=sel)
+    r.add(DOCS, FAKE.embed(DOCS), sel_texts=sel_texts)
+    out = r.read("What is Caroline researching?")
+    lines = seen[0][1]
+    assert all(x.startswith("(1 May 2023) user: ") for x in lines)                       # the selector's format
+    assert [sel_texts.index(x) for x in lines] == sorted(sel_texts.index(x) for x in lines)   # date order
+    assert set(out["order"][:2]) == {0, 5} and out["evidence_p"] == 0.9 and out["tokens"] <= 40
+    assert "select" in out["stages_ms"] and "rerank" not in out["stages_ms"]
+
+
+def test_selector_stage_respects_the_read_cap():
+    def sel(items):
+        return [np.full(len(lines), 0.5) for _, lines in items], [0.5] * len(items)
+    r = HybridReader(lambda qs: FAKE.embed(qs, query=True), config=HybridConfig(sel_pool_cap=12, sel_line_cap=200), selector=sel)
+    r.add(DOCS, FAKE.embed(DOCS), ntok=[5] * len(DOCS))
+    out = r.read("Caroline Melanie camping")
+    assert out["rescored"] == 2                            # 12 tokens of 5-token lines: two lines read
+
+
+def test_without_selector_packets_are_unchanged():
+    a, b = reader(), reader()
+    b.selector = None
+    for q in ["When did Caroline go to the support group?", "Where did I move?"]:
+        assert a.read(q) | {"stages_ms": None, "ms": None} == b.read(q) | {"stages_ms": None, "ms": None}
+        assert "evidence_p" not in a.read(q)
+
+
+def test_agent_passes_selector_format_lines():
+    seen = []
+
+    def sel(items):
+        seen.extend(items)
+        return [np.array([0.9 if "support" in x else 0.1 for x in lines]) for _, lines in items], [0.8] * len(items)
+    a = MemoryAgent(FakeTier1(), Store(), AgentConfig(hybrid=HybridConfig(budget_tokens=200), selector=sel, op_min_similarity=0.1))
+    for i, t in enumerate(DOCS):
+        a.observe("u", t, speaker="Ana", session="s1", ts=f"2023-05-0{i + 1}")
+    p = a.packet("u", "Where did Caroline go for support?", force=True)
+    assert "support group" in p["text"] and seen and all(x.startswith("(") and " May 2023) Ana: " in x for x in seen[0][1])

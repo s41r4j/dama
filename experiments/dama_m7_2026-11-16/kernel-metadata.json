@@ -1,0 +1,16 @@
+{
+  "id": "anonymousus3r/dama-m7-train",
+  "title": "DAMA M7 TRAIN",
+  "code_file": "dama_m7_train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_tpu": "false",
+  "enable_internet": "true",
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": ["anonymousus3r/dama-code"],
+  "competition_sources": [],
+  "kernel_sources": ["anonymousus3r/dama-m1-gen", "anonymousus3r/dama-m6-gen", "anonymousus3r/dama-m6-train"],
+  "model_sources": []
+}

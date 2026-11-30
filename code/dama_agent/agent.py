@@ -34,6 +34,7 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass, replace
 import numpy as np
+from dama_model.contract import format_line
 from .hybrid import HybridConfig, HybridReader
 from .store import Store
 
@@ -56,6 +57,7 @@ class AgentConfig:
     use_rerank: bool = False        # True: rel re-scores the top rerank_k (adds ~0 coverage, ~220 ms on CPU; see docstring)
     cache_size: int = 512           # packets kept for identical requests to an unchanged scope (0 = off)
     hybrid: HybridConfig | None = None   # set: hybrid read path (union pool + rel on the top N); None: dense first stage
+    selector: object = None         # hybrid path only: DAMA-M selector stage (items -> (probs, evidence_p)); None = off
 
 
 def render(ts, speaker, text, max_chars=1000) -> str:
@@ -236,19 +238,20 @@ class MemoryAgent:
             h = self._hybrid.get(scope)
             if h is None or h["n"] > len(ids):
                 h = {"reader": HybridReader(lambda qs: self.t1.embed(qs, query=True), scorer=self._rel_scorer,
-                                            config=self.cfg.hybrid), "n": 0, "ids": [], "last": {}}
+                                            config=self.cfg.hybrid, selector=self.cfg.selector), "n": 0, "ids": [], "last": {}}
                 self._hybrid[scope] = h
             if h["n"] < len(ids):
                 new = ids[h["n"]:]
                 rows = self.store.episodes(new)
-                texts, prev = [], []
+                texts, prev, sel = [], [], []
                 for j, e in enumerate(new):
                     r = rows[e]
                     texts.append(render(r["ts"], r["speaker"], r["text"], self.cfg.max_turn_chars))
+                    sel.append(format_line(r["ts"], r["speaker"] or r["role"] or "user", r["text"]))
                     prev.append(h["last"].get(r["session"], -1) if r["session"] is not None else -1)
                     if r["session"] is not None:
                         h["last"][r["session"]] = h["n"] + j
-                h["reader"].add(texts, mat[h["n"]:len(ids)], prev=prev)
+                h["reader"].add(texts, mat[h["n"]:len(ids)], prev=prev, sel_texts=sel)
                 h["ids"] += list(new); h["n"] = len(ids)
             return h["reader"], h["ids"]
 
