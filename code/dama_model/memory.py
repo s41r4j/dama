@@ -20,7 +20,9 @@ from __future__ import annotations
 import re
 import threading
 import time
-from dataclasses import dataclass, field
+from collections import Counter
+from dataclasses import dataclass
+from types import MappingProxyType
 
 import numpy as np
 
@@ -28,6 +30,7 @@ from dama_model.advice import ADVICE_MODES, ADVICE_RULE, advice_request, recover
 
 from dama_model.contract import LINE_CAP, POOL_CAP, full_scores, read_cap, strip_id
 from dama_model.metrics import pack
+from dama_model.provenance import NO_PREFERENCE, PLAN_TOKENS, grounded_source, plan_messages, recommendation_messages
 
 EMBED_ID = "BAAI/bge-small-en-v1.5"
 BGE_PREFIX = "Represent this sentence for searching relevant passages: "
@@ -121,28 +124,33 @@ def parse_answer(text: str) -> str:
     return lines[-1].strip() if lines else ""
 
 
-@dataclass
 class DamaMemory:
     """One memory space (a conversation, a user). encode_docs / encode_query: list[str] -> (n, d) L2-normalised
     vectors (the query side adds BGE_PREFIX itself). selector: items -> (keep-probabilities, evidence-present
     probability), e.g. `SelectorModel.score_many(items, with_window=True)`; None = the pool's own order (rrf)."""
-    encode_docs: object
-    encode_query: object
-    selector: object = None
-    budget: int = BUDGET
-    pool_cap: int = POOL_CAP
-    line_cap: int = LINE_CAP
-    score_decimals: int | None = 5   # the runs packed scores read back from train.py --score, rounded to 5 decimals;
-    #                                  ties in the near-zero tail then keep date order (2026-11-27, release runs rel1-rel3)
-    turns: list = field(default_factory=list)
-    _reader: object = None
-    advice_mode: str = "off"
-    _lock: object = field(default_factory=threading.RLock, init=False, repr=False, compare=False)
-    _last_indexed: dict = field(default_factory=dict, init=False, repr=False, compare=False)
-
-    def __post_init__(self):
-        if self.advice_mode not in ADVICE_MODES:
+    def __init__(self, encode_docs, encode_query, selector=None, budget=BUDGET, pool_cap=POOL_CAP,
+                 line_cap=LINE_CAP, score_decimals=5, turns=(), _reader=None, advice_mode="off"):
+        if advice_mode not in ADVICE_MODES:
             raise ValueError(f"advice_mode must be one of {ADVICE_MODES}")
+        self.encode_docs, self.encode_query, self.selector = encode_docs, encode_query, selector
+        self.budget, self.pool_cap, self.line_cap = budget, pool_cap, line_cap
+        self.score_decimals, self.advice_mode = score_decimals, advice_mode
+        self._lock = threading.RLock()
+        self._reader = _reader
+        self._last_indexed = {}
+        self._turns = []
+        self._turn_by_id = {}
+        self._session_counts = Counter()
+        self.add(turns)
+        if _reader is not None:
+            for turn in self._turns[:_reader.n]:
+                self._last_indexed[turn.get("session") or turn["dia"].split(":")[0]] = turn["i"]
+
+    @property
+    def turns(self):
+        """Read-only snapshot. Add new chronological turns through add()."""
+        with self._lock:
+            return tuple(self._turns)
 
     @classmethod
     def load(cls, selector_dir=None, device=None, **kw):
@@ -163,21 +171,23 @@ class DamaMemory:
         """Append turns (Turn objects or dicts with session, date, speaker, text[, id, date_raw]) in time order.
         A turn without an id is named "<session>:<n>" (n counts that session's turns from 1)."""
         with self._lock:
-            start = len(self.turns)
-            try:
-                for t in turns:
-                    if isinstance(t, Turn):
-                        d = t.as_dict(len(self.turns))
-                    else:
-                        tid = t.get("dia", t.get("id"))
-                        if tid is None:
-                            s = str(t["session"])
-                            tid = f"{s}:{sum(1 for u in self.turns if str(u.get('session')) == s) + 1}"
-                        d = {**t, "i": len(self.turns), "dia": str(tid), "date_raw": t.get("date_raw", t["date"])}
-                    self.turns.append(d)
-            except Exception:
-                del self.turns[start:]
-                raise
+            pending = {}
+            counts = Counter()
+            for i, turn in enumerate(turns, start=len(self._turns)):
+                data = turn.as_dict(i) if isinstance(turn, Turn) else dict(turn)
+                session = str(data["session"])
+                counts[session] += 1
+                source_id = data.get("dia", data.get("id"))
+                if source_id is None:
+                    source_id = f"{session}:{self._session_counts[session] + counts[session]}"
+                source_id = str(source_id)
+                if not source_id or source_id in self._turn_by_id or source_id in pending:
+                    raise ValueError(f"Empty or duplicate turn ID: {source_id!r}")
+                pending[source_id] = MappingProxyType({
+                    **data, "dia": source_id, "i": i, "date_raw": data.get("date_raw", data["date"])})
+            self._turns.extend(pending.values())
+            self._turn_by_id.update(pending)
+            self._session_counts.update(counts)
 
     def _build(self):
         from dama_agent.hybrid import HybridConfig, HybridReader
@@ -186,13 +196,13 @@ class DamaMemory:
             self._last_indexed.clear()
             r = HybridReader(self.encode_query, config=HybridConfig(
                 **POOL, neighbours=0, budget_tokens=self.budget, rerank_n=0, features="v2"))
-        new = self.turns[r.n:]
+        new = self._turns[r.n:]
         last, prev, keys = {}, [], []
         for i, turn in enumerate(new, start=r.n):
             session = turn.get("session") or turn["dia"].split(":")[0]
             p = last.get(session, self._last_indexed.get(session, -1))
             prev.append(p)
-            keys.append((self.turns[p]["text"][:200] + "\n" if p >= 0 else "") + pair_text(turn))
+            keys.append((self._turns[p]["text"][:200] + "\n" if p >= 0 else "") + pair_text(turn))
             last[session] = i
         texts = [render(t) for t in new]
         vecs = self.encode_docs(keys)
@@ -218,12 +228,12 @@ class DamaMemory:
     def _lines(self, questions):
         if not questions:
             return []
-        if not self.turns:
+        if not self._turns:
             return [{"ids": [], "evidence_p": None, "pool": 0, "read": 0,
                      "ms": dict.fromkeys(("index", "embed_query", "pool", "select", "pack"), 0.0)}
                     for _ in questions]
         t0 = time.perf_counter()
-        built = self._reader is None or self._reader.n != len(self.turns)
+        built = self._reader is None or self._reader.n != len(self._turns)
         if built:
             self._build()
         t1 = time.perf_counter()
@@ -255,7 +265,7 @@ class DamaMemory:
         t5 = time.perf_counter()
         ms = {"index": (t1 - t0) * 1000 if built else 0.0, "embed_query": (t2 - t1) * 1000 / n,
               "pool": (t3 - t2) * 1000 / n, "select": (t4 - t3) * 1000 / n, "pack": (t5 - t4) * 1000 / n}
-        return [{"ids": [self.turns[i]["dia"] for i in chosen], "evidence_p": None if w is None else float(w),
+        return [{"ids": [self._turns[i]["dia"] for i in chosen], "evidence_p": None if w is None else float(w),
                  "pool": int(len(x["idx"])), "read": int(x["cap"].sum()), "ms": dict(ms)}
                 for x, w, chosen in zip(rows, win, picked)]
 
@@ -266,13 +276,13 @@ class DamaMemory:
 
     def _packet(self, question, style):
         got = self._lines([question])[0]
-        by = {t["dia"]: t for t in self.turns}
-        if self.turns and self.advice_mode in ("lookup", "both") and advice_request(question, style):
+        by = self._turn_by_id
+        if self._turns and self.advice_mode in ("lookup", "both") and advice_request(question, style):
             start = time.perf_counter()
             chosen, recovered = recover_user_turn(
-                question, self.turns, [by[d]["i"] for d in got["ids"]], self._reader.ntok,
+                question, self._turns, [by[d]["i"] for d in got["ids"]], self._reader.ntok,
                 self._reader.sparse, self.budget)
-            got["ids"] = [self.turns[i]["dia"] for i in chosen]
+            got["ids"] = [self._turns[i]["dia"] for i in chosen]
             got["recovered_id"] = recovered
             got["ms"]["pack"] += (time.perf_counter() - start) * 1000
         return {**got, "text": PACKET_HEAD + "\n".join(render(by[d], True) for d in got["ids"]),
@@ -288,8 +298,17 @@ class DamaMemory:
             rules += ADVICE_RULE
         return [{"role": "system", "content": rules}, {"role": "user", "content": user}]
 
-    def ask(self, question: str, generate, style: str = "two_people", current_date: str | None = None) -> dict:
+    def ask(self, question: str, generate, style: str = "two_people", current_date: str | None = None,
+            *, packet: dict | None = None) -> dict:
         """generate(messages, max_new) -> text (any chat LLM; the runs used Qwen3.5-9B, temperature 0, no thinking)."""
-        pk = self.packet(question, style)
+        pk = self.packet(question, style) if packet is None else packet
+        if self.advice_mode == "provenance" and advice_request(question, style):
+            with self._lock:
+                turns = [self._turn_by_id[d] for d in pk["ids"]]
+            raw_plan = generate(plan_messages(question, turns), PLAN_TOKENS)
+            source, status = grounded_source(raw_plan, turns)
+            raw = generate(recommendation_messages(question, source), READER_MAX_NEW[style]) if source else NO_PREFERENCE
+            return {"answer": parse_answer(raw), "raw": raw, "packet": pk, "provenance": status,
+                    "source_id": source["dia"] if source else None}
         raw = generate(self.messages(question, style, current_date, pk), READER_MAX_NEW[style])
         return {"answer": parse_answer(raw), "raw": raw, "packet": pk}

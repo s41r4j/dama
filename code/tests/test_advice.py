@@ -105,3 +105,52 @@ def test_streaming_index_matches_full_rebuild_and_recovers_after_failure(monkeyp
     assert mem.packet("comedy?", "assistant")["text"] == one.packet("comedy?", "assistant")["text"]
     assert mem._reader.prev == one._reader.prev
     assert mem._reader.next == one._reader.next
+
+
+def test_turn_snapshot_and_duplicate_rejection_are_atomic():
+    fake = FakeTier1()
+    mem = DamaMemory(fake.embed, fake.embed, turns=turns()[:1])
+    original = mem.packet("kayaking")["text"]
+    incoming = turns()[1]
+    mem.add([incoming])
+    incoming["text"] = "external edit"
+    with pytest.raises(TypeError):
+        mem.turns[0]["text"] = "edit"
+    with pytest.raises(ValueError, match="duplicate"):
+        mem.add([turns()[2], turns()[1]])
+    assert len(mem.turns) == 2
+    assert "external edit" not in mem.packet("travel")["text"]
+    assert "kayaking" in original
+
+
+def test_provenance_rejects_wrong_role_and_invalid_quote():
+    from dama_model.provenance import grounded_source
+    history = turns()
+    assert grounded_source('{"source_id":"s:1","quote":"travel activities"}', history) == (None, "invalid_source")
+    assert grounded_source('{"source_id":"s:5","quote":"misquoted sentence"}', history) == (None, "invalid_source")
+    assert grounded_source('{"source_id":"foreign","quote":"comedy"}', history) == (None, "invalid_source")
+    assert grounded_source('["s:5", "comedy"]', history) == (None, "malformed")
+    assert grounded_source('{"source_id":null,"quote":null}', history) == (None, "no_source")
+
+
+def test_provenance_reader_gets_only_checked_turn():
+    from dama_model.provenance import NO_PREFERENCE, PLAN_TOKENS
+    fake = FakeTier1()
+    mem = DamaMemory(fake.embed, fake.embed, turns=turns(), advice_mode="provenance")
+    q = "Can you recommend comedy shows?"
+    calls = []
+
+    def generate(messages, cap):
+        calls.append((messages, cap))
+        if cap == PLAN_TOKENS:
+            return '{"source_id":"s:5","quote":"stand-up comedy shows"}'
+        assert "kayaking" not in messages[-1]["content"]
+        return "ANSWER: Try a storytelling stand-up special."
+
+    result = mem.ask(q, generate, "assistant")
+    assert len(calls) == 2
+    assert result["source_id"] == "s:5"
+    assert result["answer"] == "Try a storytelling stand-up special."
+    result = mem.ask(q, lambda *_: '{"source_id":"s:1","quote":"travel"}', "assistant")
+    assert result["answer"] == NO_PREFERENCE
+    assert result["provenance"] == "invalid_source"

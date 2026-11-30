@@ -50,7 +50,6 @@ def chat_reader(url: str, model: str, timeout: float = 300):
 
 
 def answer(mem, q: str, args, generate) -> None:
-    from dama_model.memory import READER_MAX_NEW, parse_answer
     pk = mem.packet(q, args.style)
     if args.show_packet or generate is None:
         print(pk["text"]); print()
@@ -59,8 +58,7 @@ def answer(mem, q: str, args, generate) -> None:
     print(f"[{len(pk['ids'])} lines, {pk['tokens']} tokens{ev}; "
           f"{ms['embed_query'] + ms['pool'] + ms['select'] + ms['pack']:.0f} ms (+{ms['index']:.0f} ms index)]")
     if generate is not None:
-        messages = mem.messages(q, args.style, args.current_date, pk)
-        print("ANSWER:", parse_answer(generate(messages, READER_MAX_NEW[args.style])))
+        print("ANSWER:", mem.ask(q, generate, args.style, args.current_date, packet=pk)["answer"])
 
 
 def main(argv=None) -> None:

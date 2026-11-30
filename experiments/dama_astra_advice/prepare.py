@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "code"), str(ROOT / "experiments/v2_2026-10-28")]
 import v2lib as L
 from dama_agent.hybrid import SparseIndex
-from dama_model.advice import ADVICE_MODES, advice_request, recover_user_turn
+from dama_model.advice import advice_request, recover_user_turn
 from dama_model.memory import DamaMemory, PACKET_HEAD, ntok, pair_text, render
 
 
@@ -55,7 +55,8 @@ def natural(args):
                        "coverage_before": evidence <= set(expected[qid][3]) if evidence else None,
                        "coverage_after": evidence <= after if evidence else None,
                        "arms": {mode: messages(question, item["date"], packet(chosen) if mode in
-                               ("lookup", "both") else original, mode) for mode in ADVICE_MODES} if route else {}})
+                               ("lookup", "both") else original, mode)
+                                for mode in ("off", "reader", "lookup", "both")} if route else {}})
     return output
 
 

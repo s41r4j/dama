@@ -1,0 +1,82 @@
+"""Paired scores and source-selection diagnostics for the frozen provenance pilot."""
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+
+import numpy as np
+
+ARMS = ("off", "reader", "provenance")
+CONTROLS = ("other", "withdrawn", "missing")
+
+
+def value(row, arm, judge=None):
+    labels = row["arms"][arm]["labels"]
+    if len(labels) != 2 or any(v not in (0, 1) for v in labels):
+        raise ValueError(f"Incomplete judge labels for {row['qid']} / {arm}: {labels}")
+    return np.mean(labels) if judge is None else labels[judge]
+
+
+def compare(rows, candidate, baseline):
+    grouped = {}
+    for row in rows:
+        d = value(row, candidate) - value(row, baseline)
+        grouped.setdefault(row["family"], []).append(d)
+    samples = np.random.default_rng(13).integers(len(grouped), size=(10_000, len(grouped)))
+    sums = np.array([sum(g) for g in grouped.values()])
+    counts = np.array([len(g) for g in grouped.values()])
+    changes = sums[samples].sum(axis=1) / counts[samples].sum(axis=1) * 100
+    return {
+        "delta_pp": round(float(sums.sum() / counts.sum() * 100), 2),
+        "ci95_pp": np.percentile(changes, [2.5, 97.5]).round(2).tolist(),
+        "per_judge_pp": [round(float(np.mean([value(r, candidate, j) - value(r, baseline, j)
+                                              for r in rows]) * 100), 2) for j in range(2)],
+    }
+
+
+def summarize(result):
+    if result.get("stage") != "complete":
+        raise ValueError(f"GPU run stopped before completion: {result.get('stage')}")
+    rows = result["rows"]
+    external = [r for r in rows if r["suite"] == "external"]
+    natural = [r for r in rows if r["suite"] == "lme"]
+    groups = {variant: [r for r in external if r["type"] == variant]
+              for variant in ("supported", *CONTROLS)}
+    assert len(natural) == 16 and all(len(g) == len({r["family"] for r in g}) == 40 for g in groups.values())
+    assert len({r["qid"] for r in rows}) == len(rows) == 176
+    groups["guardrails"] = [r for r in external if r["type"] in CONTROLS]
+    groups["lme_routed"] = natural
+    report = {k: result[k] for k in ("devices", "reader", "judges", "timings", "input_sha256")}
+    report["groups"] = {}
+    for name, group in groups.items():
+        report["groups"][name] = {
+            "questions": len(group),
+            "families": len({r["family"] for r in group}),
+            "mean_score_pct": {a: round(float(np.mean([value(r, a) for r in group]) * 100), 2) for a in ARMS},
+            "mean_reader_input_tokens": {a: round(float(np.mean([r["arms"][a]["tokens"] for r in group])), 1)
+                                         for a in ARMS},
+            "declines": {a: sum(r["arms"][a]["answer"].casefold().strip(" .") in {
+                "i don't have a confirmed preference from you for this request", "not mentioned in the conversation"}
+                for r in group) for a in ARMS},
+            "selection_status": dict(Counter(r["plan"]["status"] for r in group)),
+            "source_ids": dict(Counter(str(r["plan"]["source_id"]) for r in group)),
+            "provenance_minus_reader": compare(group, "provenance", "reader"),
+            "provenance_minus_off": compare(group, "provenance", "off"),
+        }
+    support = report["groups"]["supported"]["provenance_minus_reader"]["ci95_pp"][0]
+    guardrail = report["groups"]["guardrails"]["provenance_minus_reader"]["ci95_pp"][0]
+    missing = report["groups"]["missing"]["selection_status"].get("accepted", 0)
+    report["release_gate"] = {"support_noninferiority": support > -5, "guardrail_gain": guardrail > 0,
+                              "no_false_source_when_missing": missing == 0}
+    return report
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("result", type=Path)
+    args = p.parse_args()
+    print(json.dumps(summarize(json.loads(args.result.read_text())), indent=2))
+
+
+if __name__ == "__main__":
+    main()
