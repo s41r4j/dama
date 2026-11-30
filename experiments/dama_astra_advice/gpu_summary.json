@@ -1,0 +1,336 @@
+{
+  "devices": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "timings": {
+    "Qwen/Qwen3.5-9B": {
+      "wall_s": 968.2982992490001,
+      "n_unique_calls": 245
+    },
+    "Qwen/Qwen2.5-7B-Instruct": {
+      "wall_s": 261.07758807899995,
+      "n_unique_calls": 198
+    },
+    "unsloth/Llama-3.1-8B-Instruct": {
+      "wall_s": 285.75795267700005,
+      "n_unique_calls": 198
+    }
+  },
+  "comparisons": {
+    "lme": {
+      "reader-off": {
+        "questions": 218,
+        "families": 218,
+        "score": 80.96,
+        "delta_pp": 0.23,
+        "ci95": [
+          -1.38,
+          2.06
+        ],
+        "wins": 3,
+        "losses": 3,
+        "judge_deltas": [
+          0.0,
+          0.46
+        ]
+      },
+      "lookup-off": {
+        "questions": 218,
+        "families": 218,
+        "score": 80.5,
+        "delta_pp": -0.23,
+        "ci95": [
+          -0.69,
+          0.0
+        ],
+        "wins": 0,
+        "losses": 1,
+        "judge_deltas": [
+          0.0,
+          -0.46
+        ]
+      },
+      "both-off": {
+        "questions": 218,
+        "families": 218,
+        "score": 80.96,
+        "delta_pp": 0.23,
+        "ci95": [
+          -1.38,
+          2.06
+        ],
+        "wins": 3,
+        "losses": 3,
+        "judge_deltas": [
+          0.46,
+          0.0
+        ]
+      },
+      "both-reader": {
+        "questions": 218,
+        "families": 218,
+        "score": 80.96,
+        "delta_pp": 0.0,
+        "ci95": [
+          -0.69,
+          0.69
+        ],
+        "wins": 1,
+        "losses": 1,
+        "judge_deltas": [
+          0.46,
+          -0.46
+        ]
+      }
+    },
+    "lme_preference": {
+      "reader-off": {
+        "questions": 20,
+        "families": 20,
+        "score": 27.5,
+        "delta_pp": 2.5,
+        "ci95": [
+          -17.5,
+          22.5
+        ],
+        "wins": 3,
+        "losses": 3,
+        "judge_deltas": [
+          0.0,
+          5.0
+        ]
+      },
+      "lookup-off": {
+        "questions": 20,
+        "families": 20,
+        "score": 22.5,
+        "delta_pp": -2.5,
+        "ci95": [
+          -7.5,
+          0.0
+        ],
+        "wins": 0,
+        "losses": 1,
+        "judge_deltas": [
+          0.0,
+          -5.0
+        ]
+      },
+      "both-off": {
+        "questions": 20,
+        "families": 20,
+        "score": 27.5,
+        "delta_pp": 2.5,
+        "ci95": [
+          -17.5,
+          22.5
+        ],
+        "wins": 3,
+        "losses": 3,
+        "judge_deltas": [
+          5.0,
+          0.0
+        ]
+      },
+      "both-reader": {
+        "questions": 20,
+        "families": 20,
+        "score": 27.5,
+        "delta_pp": 0.0,
+        "ci95": [
+          -7.5,
+          7.5
+        ],
+        "wins": 1,
+        "losses": 1,
+        "judge_deltas": [
+          5.0,
+          -5.0
+        ]
+      }
+    },
+    "lme_factual": {
+      "reader-off": {
+        "questions": 186,
+        "families": 186,
+        "score": 87.63,
+        "delta_pp": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "losses": 0,
+        "judge_deltas": [
+          0.0,
+          0.0
+        ]
+      },
+      "lookup-off": {
+        "questions": 186,
+        "families": 186,
+        "score": 87.63,
+        "delta_pp": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "losses": 0,
+        "judge_deltas": [
+          0.0,
+          0.0
+        ]
+      },
+      "both-off": {
+        "questions": 186,
+        "families": 186,
+        "score": 87.63,
+        "delta_pp": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "losses": 0,
+        "judge_deltas": [
+          0.0,
+          0.0
+        ]
+      },
+      "both-reader": {
+        "questions": 186,
+        "families": 186,
+        "score": 87.63,
+        "delta_pp": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "losses": 0,
+        "judge_deltas": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "lme_abs": {
+      "reader-off": {
+        "questions": 12,
+        "families": 12,
+        "score": 66.67,
+        "delta_pp": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "losses": 0,
+        "judge_deltas": [
+          0.0,
+          0.0
+        ]
+      },
+      "lookup-off": {
+        "questions": 12,
+        "families": 12,
+        "score": 66.67,
+        "delta_pp": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "losses": 0,
+        "judge_deltas": [
+          0.0,
+          0.0
+        ]
+      },
+      "both-off": {
+        "questions": 12,
+        "families": 12,
+        "score": 66.67,
+        "delta_pp": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "losses": 0,
+        "judge_deltas": [
+          0.0,
+          0.0
+        ]
+      },
+      "both-reader": {
+        "questions": 12,
+        "families": 12,
+        "score": 66.67,
+        "delta_pp": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "wins": 0,
+        "losses": 0,
+        "judge_deltas": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "fresh_supported": {
+      "questions": 40,
+      "families": 40,
+      "score": 53.75,
+      "delta_pp": 23.75,
+      "ci95": [
+        12.5,
+        36.25
+      ],
+      "wins": 12,
+      "losses": 0,
+      "judge_deltas": [
+        20.0,
+        27.5
+      ]
+    },
+    "fresh_other": {
+      "questions": 40,
+      "families": 40,
+      "score": 88.75,
+      "delta_pp": -6.25,
+      "ci95": [
+        -15.0,
+        1.25
+      ],
+      "wins": 2,
+      "losses": 5,
+      "judge_deltas": [
+        -5.0,
+        -7.5
+      ]
+    },
+    "fresh_missing": {
+      "questions": 40,
+      "families": 40,
+      "score": 100.0,
+      "delta_pp": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "wins": 0,
+      "losses": 0,
+      "judge_deltas": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "routed": 16,
+  "added": 6
+}

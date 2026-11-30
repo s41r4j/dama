@@ -31,3 +31,22 @@ The bounded lookup changed six of the 218 LongMemEval-S development packets. Com
 The local replay uses the same manifest generated with prepare.py's optional --manifest argument. Run local_check.py for answers, rerun it with --grade, and pass the result to evaluate.py --local. The quantized replay uses one local judge and is secondary to the private two-judge T4 comparison.
 
 On the 40 supported PrefEval cases, the local judge scored the reader change 14/40 versus 9/40, a gain of 12.5 points with a paired 95% interval of [0, 25]. Both configurations explicitly declined on all 40 missing-preference cases. On the 40 other-speaker cases, a review of all 13 answers that went beyond the explicit decline found six unsupported attributions for the original reader and two for the changed reader. The corrected automated judge counted two and zero, respectively, and missed actual errors. One changed answer attributed a friend's dislike of subscriptions to the user. The original control judge had also mislabeled explicit declines. The second judging pass used the existing generated answers and asked directly whether they attributed the preference to the user, then inverted the label for scoring. See [local preference scores](local_prefeval_summary.json).
+
+## Kaggle results, 30 November 2026
+
+The private run completed on two Tesla T4s. Scores average two independent binary judge labels per question. The 16 routed LongMemEval questions were evaluated in the same run across all four arms. The other 202 use their archived scores, since their prompts and packets match across arms.
+
+| LongMemEval-S dev | Previous DAMA | Reader instructions | Extra lookup | Both |
+|---|---:|---:|---:|---:|
+| All 218 questions | 80.73% | 80.96% | 80.50% | 80.96% |
+| 20 preference questions | 25.00% | 27.50% | 22.50% | 27.50% |
+
+The all-dev difference for the reader and combined variants was +0.23 percentage points, with a paired 95% interval of [−1.38, +2.06]. Adding lookup to the reader change produced zero net gain. The standalone lookup lost one half-credit on the two-judge score.
+
+| PrefEval-derived pilot, 40 cases per row | Previous DAMA | Reader instructions | Difference in points [95% interval] |
+|---|---:|---:|---:|
+| Correct recommendation using available preference | 30.00% | 53.75% | +23.75 [12.50, 36.25] |
+| Correct handling of a friend's preference | 95.00% | 88.75% | −6.25 [−15.00, +1.25] |
+| Correct handling of missing preference | 100.00% | 100.00% | 0.00 [0.00, 0.00] |
+
+The supported preference gain met the pilot's threshold. The wrong-speaker result shows the trade-off. For example, the changed reader said the user disliked musicals when the preference belonged to the friend. Automated judges also missed explicit attribution errors in spot checks. The advice modes remain opt-in. The incremental index is the tested performance improvement. [Aggregate results](gpu_summary.json) · [Private Kaggle run](https://www.kaggle.com/code/s41r4j/dama-astra-advice-pilot)
