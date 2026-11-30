@@ -48,3 +48,18 @@ Only 5 of the 14 validated sources matched a benchmark-annotated support turn. A
 The follow-up uses the same 176 inputs, saved source decisions and historical arm results. It tests generating from the checked source plus the original packet. The reader is asked to use the surrounding turns for supporting facts and rely on the checked source for personalization. The parser now accepts a single JSON code fence. Record the affected case separately because it changes source acceptance. This is a post-hoc ablation for diagnosing natural-history failures. The original comparison remains the primary result. Measure the reader token cost of restoring context.
 
 The follow-up implementation passed 77 local tests and 14 targeted `ssa` tests in 2.68 s, under the same shared-host limits. Kaggle accepted kernel version 2 with a 100-minute session limit.
+
+### Follow-up GPU results
+
+The two-T4 run completed with both judges. The input digest, all three archived arms, and the original source decisions match the first run.
+
+| Cases | Count | Checked source only | Checked source + packet | Paired change in points [95% interval] |
+|---|---:|---:|---:|---:|
+| Routed LongMemEval-S dev | 16 | 21.88% | 37.50% | +15.62 [0.00, 34.38] |
+| LongMemEval with the same accepted source | 14 | 25.00% | 35.71% | +10.71 [0.00, 28.57] |
+| Controlled supported preference | 40 | 92.50% | 88.75% | −3.75 [−11.25, 2.50] |
+| Quoted-friend, withdrawn and missing controls | 120 | 100.00% | 100.00% | 0.00 [0.00, 0.00] |
+
+The context arm scored 37.50% versus 28.13% for the advice prompt on the 16 LongMemEval questions, a paired difference of +9.38 points [−15.62, 37.50]. It averaged 3,625 reader input tokens across its calls versus 2,060 for source-only, a 76% increase. Both source modes took the same explicit uncertainty path on all 120 controls, so those cases did not exercise contextual generation.
+
+The code-fence fix admitted one additional source, on LongMemEval question `0a34ad58`. Both judges accepted the resulting contextual answer after both had rejected the source-only fallback. The same-source comparison excludes that case. It suggests retaining context can help on natural histories, with uncertainty large enough for zero gain. Keep both source modes opt-in pending a fresh comparison. [Follow-up summary](context_gpu_summary.json) · [Kaggle version 2](https://www.kaggle.com/code/anonymousus3r/dama-astra-provenance?scriptVersionId=2)

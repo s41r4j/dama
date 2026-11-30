@@ -49,6 +49,24 @@ def summarize(result):
     contextual = "provenance_context" in rows[0]["arms"]
     arms = (*ARMS, "provenance_context") if contextual else ARMS
     report = {k: result[k] for k in ("devices", "reader", "judges", "timings", "input_sha256")}
+    if contextual:
+        changes = []
+        for row in rows:
+            before, after = row["plan"], row["context_plan"]
+            if (before["status"], before["source_id"]) != (after["status"], after["source_id"]):
+                changes.append({
+                    "qid": row["qid"],
+                    "before": {"status": before["status"], "source_id": before["source_id"]},
+                    "after": {"status": after["status"], "source_id": after["source_id"]},
+                    "source_only_labels": row["arms"]["provenance"]["labels"],
+                    "context_labels": row["arms"]["provenance_context"]["labels"],
+                })
+        report["source_acceptance_changes"] = changes
+        groups["lme_same_accepted_source"] = [
+            row for row in natural
+            if row["plan"]["status"] == row["context_plan"]["status"] == "accepted"
+            and row["plan"]["source_id"] == row["context_plan"]["source_id"]
+        ]
     report["groups"] = {}
     for name, group in groups.items():
         report["groups"][name] = {
@@ -78,11 +96,29 @@ def summarize(result):
     return report
 
 
+def verify_replay(result, baseline):
+    if result["input_sha256"] != baseline["input_sha256"] or result["reader"] != baseline["reader"]:
+        raise ValueError("Replay changed the input or reader")
+    if result["judges"] != baseline["judges"] or baseline.get("stage") != "complete":
+        raise ValueError("Replay needs a complete baseline with the same judges")
+    original = {row["qid"]: row for row in baseline["rows"]}
+    if len(original) != len(result["rows"]) or original.keys() != {row["qid"] for row in result["rows"]}:
+        raise ValueError("Replay question IDs differ from baseline")
+    for row in result["rows"]:
+        archived = original[row["qid"]]
+        if row["plan"] != archived["plan"] or any(row["arms"][arm] != archived["arms"][arm] for arm in ARMS):
+            raise ValueError(f"Frozen comparison changed for {row['qid']}")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("result", type=Path)
+    p.add_argument("--verify-replay", type=Path, help="Verify the archived arms against the first run")
     args = p.parse_args()
-    print(json.dumps(summarize(json.loads(args.result.read_text())), indent=2))
+    result = json.loads(args.result.read_text())
+    if args.verify_replay:
+        verify_replay(result, json.loads(args.verify_replay.read_text()))
+    print(json.dumps(summarize(result), indent=2))
 
 
 if __name__ == "__main__":
