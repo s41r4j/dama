@@ -39,8 +39,12 @@ Generate the private kernel with prepare.py using the same public input files as
 
 Against the advice instructions, the paired change was +21.25 pp [7.50, 35.00] on supported cases and +12.08 pp [6.67, 17.92] on the combined controls. The source model chose the intended source on all 40 supported cases and returned no source on all 120 controls. The constructed-suite gate passed. On natural LongMemEval packets the change was −6.25 pp [−34.38, 21.88]. The result supports the controlled attribution claim. Keep the mode opt-in given the unresolved natural-history performance and the extra model call.
 
-The replay exposed three types of failures. An exact quote could be valid and irrelevant, as in a data-analysis preference selected for a question about staying in touch with colleagues. A valid quote alone could omit an important fact, as in advice about room layout reduced to a taste for brass knobs. One valid JSON object wrapped in Markdown also failed the original strict parser. [First run summary](gpu_summary.json)
+The replay exposed three types of failures. An exact quote could be valid and irrelevant, as in a data-analysis preference selected for a question about staying in touch with colleagues. A valid quote alone could omit an important fact, as in advice about room layout reduced to a taste for brass knobs. One valid JSON object wrapped in Markdown also failed the original strict parser.
+
+Only 5 of the 14 validated sources matched a benchmark-annotated support turn. All positive answer credit came from those five. On six of the nine mismatched selections, an annotated support turn was already in the packet. This is an exploratory diagnosis using the development annotations as a reference. [First run summary](gpu_summary.json)
 
 ## Diagnostic follow-up
 
 The follow-up uses the same 176 inputs, saved source decisions and historical arm results. It tests generating from the checked source plus the original packet. The reader is asked to use the surrounding turns for supporting facts and rely on the checked source for personalization. The parser now accepts a single JSON code fence. Record the affected case separately because it changes source acceptance. This is a post-hoc ablation for diagnosing natural-history failures. The original comparison remains the primary result. Measure the reader token cost of restoring context.
+
+The follow-up implementation passed 77 local tests and 14 targeted `ssa` tests in 2.68 s, under the same shared-host limits. Kaggle accepted kernel version 2 with a 100-minute session limit.
