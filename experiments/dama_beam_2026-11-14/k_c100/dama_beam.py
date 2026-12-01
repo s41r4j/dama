@@ -1,0 +1,849 @@
+"""DAMA on BEAM (2026-11-14): the frozen DAMA-M against the raw LLM on a benchmark no DAMA run has opened.
+
+Private Kaggle notebook (T4 x2). Rules: README.md next to this file (written before the run). Adapter, reader prompt
+and BEAM's scoring: code/dmbm/beam.py. One script, set per kernel by CONFIG (push_beam.sh rewrites that line):
+  role "dama": memory lines -> union pool -> the frozen `synth` selector -> packets, read and judged:
+      m_sel500_sum    DAMA-M primary (M3): selector lines within 500 tokens + 1,000 tokens of session summaries
+      m_sel1500_sum   DAMA-M secondary: the same with 1,500 tokens of lines
+      dense1500_sum   control: lines by dense cosine (bge-small) within 1,500 tokens + the same summaries
+  role "full": full_context_32k, the most recent 32,000 tokens (Qwen tokenizer) of the history, BEAM's own
+      long-context baseline (prune from the head) in DAMA's line format.
+  role "diag" (run A, 2026-11-16; BEAM 100K/500K are dev from the audit on): every arm on the saved lines of run
+      `saved` (CONFIG), read in priority order, to locate the headroom: junk re-read, fixed summaries, lines only,
+      gold lines, dense lines, summaries only (ARM_SPECS["diag"]; rules in README.md).
+  spec: which conversations, e.g. "dev" (BEAM-100K positions 0-1, pipeline checks only), "100K:2-19", "500K:0-34".
+"full_context_32k" is the most recent 32,000 tokens, not full context: it holds 3.8% (100K) / 1.3% (500K) of the
+evidence messages (audit 2026-11-16). Session summaries: until 2026-11-16 this kernel called the server without
+thinking off, and every summary was cut-off reasoning text; they now go through B3.Cli (thinking off, temperature 0)
+and the kernel stops if the first ones still look like reasoning.
+Every arm: reader Qwen3.5-9B (thinking off, temperature 0), the same system prompt and BEAM's question wrapper, at
+most 800 new tokens. Judges: Qwen2.5-7B-Instruct and Llama-3.1-8B-Instruct with BEAM's rubric prompt; a question's
+score is the mean of the two judges' BEAM scores. Nothing is fitted or chosen on BEAM.
+"""
+from __future__ import annotations
+import glob
+import json
+import os
+import sys
+import time
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+CONFIG = {"role": "lines", "spec": "100K:2-19", "limit_h": 7.0, "tag": "c100", "saved": "ua100", "arms": "ua1500_nosum,uax4c28_1500_nosum,ua1500_sess_nosum,dense1500_nosum,bm25_1500_nosum,rrf1500_nosum,ce0_1500_nosum,ua3000_nosum"}
+
+HERE = Path(globals().get("__file__", "dama_beam.py")).resolve().parent
+
+
+def _dir(name):
+    hits = glob.glob(f"/kaggle/input/**/experiments/{name}", recursive=True)
+    return Path(min(hits, key=len)).parent if hits else HERE.parent / Path(name).parent
+
+
+sys.path.insert(0, str(_dir("dama_m0_2026-11-11/dama_m0.py")))
+import dama_m0 as M              # pool_row, selector job runner; imports dama_test1 (T) and its chain
+T = M.T
+V5, B3, Bm, v0, L = T.V5, T.B3, T.Bm, T.v0, T.L
+import numpy as np
+from dama_model.metrics import pack
+from dmbm import beam as BE
+
+SMOKE = bool(os.environ.get("DAMA_BEAM_SMOKE")) or T.SMOKE
+for k in ("role", "spec", "limit_h", "tag", "saved", "arms"):
+    if os.environ.get(f"DAMA_BEAM_{k.upper()}"):
+        CONFIG[k] = type(CONFIG[k])(os.environ[f"DAMA_BEAM_{k.upper()}"])
+ROLE, SPEC, TAG = CONFIG["role"], CONFIG["spec"], CONFIG["tag"]
+TIME_LIMIT_H = float(os.environ.get("DAMA_BEAM_SMOKE_LIMIT_H", 0.4)) if SMOKE else float(CONFIG["limit_h"])
+JUDGE_RESERVE_H = 0.05 if SMOKE else (0.5 if ROLE == "full" else 0.8)
+log, OUT = v0.log, v0.OUT
+READER, PORT = V5.MODEL, 8015
+JUDGES = {"jq": "Qwen/Qwen2.5-7B-Instruct", "jl": "unsloth/Llama-3.1-8B-Instruct"}
+MAX_NEW, SUM_BUDGET, FC_TOKENS, GOLD_CAP = 800, 1000, 32000, 1500
+ARM_SPECS = {   # (arm, line scorer, line budget); every arm gets the same summary block. Reading order = list order.
+    "dama": [("m_sel500_sum", "synth", 500), ("m_sel1500_sum", "synth", 1500), ("dense1500_sum", "dense", 1500)],
+    # run ua (2026-11-15, BEAM's second use): the frozen synth re-read with this run's summaries next to synth_ua (M6)
+    "dama_ua": [("rr_synth500_sum", "synth", 500), ("ua500_sum", "synth_ua", 500), ("ua1500_sum", "synth_ua", 1500)],
+    # run A: the selector pass only re-computes ua1500's lines (identity check) and the diagnostics; arms: DIAG_ARMS
+    "diag": [("ua1500_sum", "synth_ua", 1500), ("dense1500_sum", "dense", 1500)]}
+DIAG_ARMS = [   # (arm, lines: "saved:<arm>" | "gold" | "dense" | None, summaries: "junk" | "fixed" | None); priority order
+    ("rr_ua1500_junk", "saved:ua1500_sum", "junk"),       # exact re-read of run `saved`: reader + judge noise floor
+    ("ua1500_fixsum", "saved:ua1500_sum", "fixed"),       # minus the above: what real summaries change
+    ("ua1500_nosum", "saved:ua1500_sum", None),           # fixsum minus this: what summaries add at all
+    ("gold1500_fixsum", "gold", "fixed"),                 # retrieval ceiling at the same budget (evidence questions only)
+    ("dense1500_fixsum", "dense", "fixed"),               # the selector-vs-dense result, re-measured with real summaries
+    ("sum_only", None, "fixed"),                          # summaries alone; read last, dropped first by the time limit
+    ("gold1500_nosum", "gold", None),                     # run B, lines-only branch (README "Run B")
+    ("dense1500_nosum", "dense", None)]
+DIAG_DEFAULT = ["rr_ua1500_junk", "ua1500_fixsum", "ua1500_nosum", "gold1500_fixsum", "dense1500_fixsum", "sum_only"]   # run A
+if CONFIG["role"] == "diag":                                # CONFIG["arms"]: comma list, kept in DIAG_ARMS order
+    _want = [a for a in CONFIG["arms"].split(",") if a] or DIAG_DEFAULT
+    if set(_want) - {a for a, _, _ in DIAG_ARMS}:
+        raise ValueError(f"unknown arms {set(_want) - {a for a, _, _ in DIAG_ARMS}}")
+    DIAG_ARMS = [x for x in DIAG_ARMS if x[0] in _want]
+# role "lines" (run C, 2026-11-22): lines only, every arm one change against the same-run control `ua1500_nosum`
+# (run B's packet). POOLS: (dense_k, bm25_k, entity_k); "base" is v2lib.POOL, "x4" the pool study's all_x4.
+POOLS = {"base": (256, 32, 16), "x4": (1024, 128, 64)}
+LINE_ARMS = {   # arm: (line scorer, pool, selector read cap in tokens, packet budget, layout); reading order = this order
+    "ua1500_nosum": ("synth_ua", "base", 14000, 1500, "date"),          # control (run B's packet)
+    "uax4c28_1500_nosum": ("synth_ua", "x4", 28000, 1500, "date"),      # read step: 4x pool, 28K read cap
+    "uax4c20_1500_nosum": ("synth_ua", "x4", 20000, 1500, "date"),      # ... 20K (fits the 1 s read budget)
+    "ua1500_sess_nosum": ("synth_ua", "base", 14000, 1500, "session"),  # control's lines, grouped by session
+    "dense1500_nosum": ("dense", None, None, 1500, "date"),             # baselines: dense cosine over every line
+    "bm25_1500_nosum": ("bm25", None, None, 1500, "date"),              # BM25 over every line
+    "rrf1500_nosum": ("rrf", "base", None, 1500, "date"),               # the hybrid pool's own fusion order
+    "ce0_1500_nosum": ("ce0", "base", None, 1500, "date"),              # the untrained base reranker over the pool
+    "ua3000_nosum": ("synth_ua", "base", 14000, 3000, "date")}          # packet size (not a same-budget comparison)
+if CONFIG["role"] == "lines":
+    _want = [a for a in CONFIG["arms"].split(",") if a]
+    if not _want or set(_want) - set(LINE_ARMS) or "ua1500_nosum" not in _want:
+        raise ValueError(f"role lines: arms must name LINE_ARMS and include the control ua1500_nosum: {_want}")
+    LINE_ARMS = {a: v for a, v in LINE_ARMS.items() if a in _want}
+DAMA_ARMS = ([(a, 0) for a, _, _ in DIAG_ARMS] if CONFIG["role"] == "diag" else
+             [(a, v[3]) for a, v in LINE_ARMS.items()] if CONFIG["role"] == "lines" else
+             [(a, b) for a, _, b in ARM_SPECS.get(CONFIG["role"], ARM_SPECS["dama"])])
+SCORERS = (sorted({v[0] for v in LINE_ARMS.values()} & {"synth", "synth_ua"}) if CONFIG["role"] == "lines" else
+           sorted({m for _, m, _ in ARM_SPECS.get(CONFIG["role"], ARM_SPECS["dama"])} - {"dense"}))
+R = {"settings": {"config": CONFIG, "reader": READER, "judges": JUDGES, "beam_revision": BE.REVISION, "line_chars": BE.LINE_CHARS,
+                  "session_chars": BE.SESSION_CHARS, "max_new": MAX_NEW, "gold_cap": GOLD_CAP}, "arms": {}, "stages": {}, "notes": [],
+     "errors": {}, "checks": {}}
+(OUT / "methods").mkdir(parents=True, exist_ok=True)
+T0 = time.time()
+
+
+def hours():
+    return (time.time() - T0) / 3600
+
+
+def left_h(reserve=JUDGE_RESERVE_H):
+    return TIME_LIMIT_H - reserve - hours()
+
+
+def save():
+    (OUT / f"results_beam_{TAG}.json").write_text(json.dumps(R, indent=1, default=str))
+
+
+def stage(name, t):
+    R["stages"][name] = round((time.time() - t) / 60, 1)
+    log(f"stage {name}: {R['stages'][name]} min"); save()
+
+
+# ------------------------------------------------------------------------------------------------------------ data
+def parse_spec(spec):
+    if spec == "dev":
+        return [("100K", [0, 1])]
+    out = []
+    for part in spec.split("+"):
+        split, rng = part.split(":")
+        a, b = rng.split("-")
+        out.append((split, list(range(int(a), int(b) + 1))))
+    return out
+
+
+def load_data():
+    data_dir = Path("/kaggle/tmp" if Path("/kaggle").exists() else OUT / "beam_data")
+    data_dir.mkdir(parents=True, exist_ok=True)
+    convs, qs = [], []
+    for split, pos in parse_spec(SPEC):
+        rows = BE.load(BE.download(split, data_dir))
+        for p in pos:
+            c = BE.conversation(rows[p], split)
+            c["pos"] = p
+            convs.append(c)
+            qs += BE.questions(rows[p], c["hid"])
+    if SMOKE:
+        convs = convs[:1]
+        qs = [q for q in qs if q["hid"] == convs[0]["hid"]][::int(os.environ.get("DAMA_BEAM_SMOKE_STRIDE", 1))][:int(os.environ.get("DAMA_BEAM_SMOKE_Q", 6))]
+    R["settings"]["data"] = {"conversations": [c["hid"] for c in convs], "questions": len(qs), "lines": sum(len(c["turns"]) for c in convs)}
+    log("beam data:", R["settings"]["data"])
+    return convs, qs
+
+
+def render_lines(conv):
+    return [L.render(t, True) for t in conv["turns"]]
+
+
+# ---------------------------------------------------------------------------------------------------- dama packets
+def selector_dir(name="synth"):
+    """The saved selector `name` (synth: M1's training run; synth_ua: M6's), from a kernel output (.../m0/<name>/model)
+    or the dataset s41r4j/dama-selectors (.../<name>/model)."""
+    local = os.environ.get(f"DAMA_BEAM_SELECTOR_{name.upper()}") or os.environ.get("DAMA_BEAM_SELECTOR")
+    hits = sorted(glob.glob(f"/kaggle/input/**/{name}/model/selector.json", recursive=True), key=len)
+    p = Path(local) / "selector.json" if local else (Path(hits[0]) if hits else None)
+    if p is None or not p.exists():
+        raise FileNotFoundError(f"the {name} selector is not attached")
+    return p.parent
+
+
+def check_selectors():
+    """Load every selector this role needs and score a toy pool (fails in the first minutes, not after the pools)."""
+    from dama_model.selector import SelectorModel
+    out = {}
+    for name in SCORERS:
+        d = selector_dir(name)
+        m = SelectorModel.load(d, device="cpu")
+        s = m.score("Where did I put the spare key?", ["(1 May 2023) user: I put the spare key under the blue flowerpot",
+                                                       "(1 May 2023) assistant: Noted.", "(2 May 2023) user: we talked about pizza"])
+        out[name] = {"dir": str(d), "toy_scores": [round(float(x), 3) for x in s]}
+        del m
+    log("selectors:", out)
+    return out
+
+
+def dama_lines(convs, qs):
+    """Per question: selector lines (500 / 1,500 tokens) and dense lines (1,500), as turn indices in date order."""
+    import gc
+    import torch
+    from sentence_transformers import SentenceTransformer
+    t = time.time()
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    bge = SentenceTransformer(v0.EMBED_ID, device=dev)
+    enc = lambda xs: bge.encode([L.BGE_PREFIX + x for x in xs], normalize_embeddings=True, convert_to_numpy=True, batch_size=128)
+    rows, dense, cost = [], {}, {}
+    for c in convs:
+        turns = c["turns"]
+        vec = bge.encode(L.key_texts(turns), batch_size=256 if dev == "cuda" else 16, normalize_embeddings=True, convert_to_numpy=True)
+        r = L.build_reader(turns, vec, enc)
+        cost[c["hid"]] = [L.ntok(x) + 1 for x in render_lines(c)]
+        mine = [q for q in qs if q["hid"] == c["hid"]]
+        qv = enc([q["question"] for q in mine])
+        for q, v in zip(mine, qv):
+            rows.append({"id": q["qid"], **M.pool_row(r, turns, q["question"], v, [])})
+            dense[q["qid"]] = sorted(int(i) for i in pack(vec @ v, cost[c["hid"]], 1500))
+    del bge; gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    stage("pools", t)
+    t = time.time()
+    M.M0.mkdir(parents=True, exist_ok=True)
+    M.sel_file(rows, M.M0 / "beam_pools.jsonl", False)
+    jobs = [(f"score_{m}", M.train_args(f"score_{m}", None, M.M0 / "beam_pools.jsonl", epochs=0, init=selector_dir(m))) for m in SCORERS]
+    rc = M.run_jobs(jobs)                                  # one job per GPU
+    R["settings"]["selector"] = {}
+    win = {}
+    for m in SCORERS:
+        n = M.read_scores(f"score_{m}", rows, key=f"sel_{m}", plus=None)
+        R["settings"]["selector"][m] = {"dir": str(selector_dir(m)), "rc": rc.get(f"score_{m}"), "scored": n, "of": len(rows)}
+        if n != len(rows):
+            raise RuntimeError(f"selector {m} scored {n} of {len(rows)} questions")
+        win[m] = {s["id"]: s.get("win_max") for s in map(json.loads, open(M.M0 / f"score_{m}" / "scores.jsonl"))}
+    (M.M0 / "beam_pools.jsonl").unlink()
+    stage("selector", t)
+    spec = ARM_SPECS.get(ROLE, ARM_SPECS["dama"])
+    out, Q, by = {}, {q["qid"]: q for q in qs}, {c["hid"]: c for c in convs}
+    for r in rows:
+        out[r["id"]] = {arm: (dense[r["id"]] if m == "dense" else sorted(int(r["idx"][i]) for i in pack(r[f"sel_{m}"], r["cost"], b)))
+                        for arm, m, b in spec}
+        q, conv, cap = Q[r["id"]], by[Q[r["id"]]["hid"]], np.flatnonzero(r["cap"])
+        d = {"pool_lines": len(r["idx"]), "pool_evidence": evidence_in(conv, r["idx"], q),
+             "read_evidence": evidence_in(conv, [r["idx"][j] for j in cap], q)}
+        for m in SCORERS:
+            sc = np.sort(np.asarray(r[f"sel_{m}"])[cap])[::-1]
+            d[m] = {"max": round(float(sc[0]), 5) if len(sc) else None, "top5": round(float(sc[:5].mean()), 5) if len(sc) else None,
+                    "win_max": win[m].get(r["id"])}
+        DIAG[r["id"]] = d
+    return out
+
+
+DIAG = {}                    # qid -> pool / selector diagnostics, written to the packets file
+
+
+def summaries(convs):
+    """dmbm SummaryMemory's write step (its prompt, at most 12,000 characters per session, 220 new tokens) over sessions
+    cut so that the writer reads every message (beam.summary_sessions). Through B3.Cli: thinking off, temperature 0
+    (SummaryMemory gets the same from dmbm's count_llm patch; this kernel's first versions bypassed it). The first
+    GUARD_N summaries are checked before the rest are written: the run stops if more than 5% look like reasoning."""
+    import re
+    from dmbm.systems import rag as RG
+    cli = B3.Cli(READER, PORT, conc=64)
+    jobs = [(c["hid"], k, d, text) for c in convs for k, (_, d, text) in enumerate(BE.summary_sessions(c))]
+    msgs = [[{"role": "user", "content": RG.SUMMARY_PROMPT.format(date=d, text="\n".join(f"{s}: {x}" for s, x in ms)[:RG.SummaryMemory.MAX_CHARS])}]
+            for _, _, d, ms in jobs]
+    clean = lambda part: [re.sub(r"<think>.*?</think>", "", o or "", flags=re.S).strip() for o in part]
+    GUARD_N = min(48, len(jobs))
+    outs = clean(cli(msgs[:GUARD_N], max_new=220)[0])
+    bad, empty = sum(map(BE.is_thinking_trace, outs)), sum(not o for o in outs)
+    R["checks"]["summary_guard"] = {"checked": len(outs), "thinking_traces": bad, "broad_reasoning_like": sum(map(BE.looks_like_reasoning, outs)),
+                                    "empty": empty, "samples": [o[:400] for o in outs[:3]]}
+    log("summary guard:", R["checks"]["summary_guard"]); save()
+    if bad > 0.05 * len(outs) or empty > 0.05 * len(outs):
+        raise RuntimeError(f"summaries look wrong ({bad} thinking traces, {empty} empty of {len(outs)}); see checks.summary_guard")
+    for k in range(GUARD_N, len(jobs), 512):
+        outs += clean(cli(msgs[k:k + 512], max_new=220)[0])
+    S = defaultdict(list)
+    for (hid, k, date, _), s in zip(jobs, outs):
+        if s:
+            S[hid].append((k, date, s))
+    written, bad = sum(len(v) for v in S.values()), sum(map(BE.is_thinking_trace, outs))
+    R["settings"]["summaries"] = {"sessions": len(jobs), "written": written, "via": "B3.Cli", "thinking_traces": bad,
+                                  "broad_reasoning_like": sum(map(BE.looks_like_reasoning, outs)), "failed_requests": getattr(cli, "failed", None)}
+    if written < 0.98 * len(jobs) or bad > 0.02 * len(jobs):           # B3.Cli returns "" after 3 failed attempts
+        S0 = {h: [(d, x) for _, d, x in sorted(v)] for h, v in S.items()}
+        write_summaries(S0); save()                                     # kept for inspection before stopping
+        raise RuntimeError(f"summary stage: {written} of {len(jobs)} written, {bad} thinking traces")
+    return {h: [(d, s) for _, d, s in sorted(v)] for h, v in S.items()}
+
+
+SUM_HEAD = "SESSION SUMMARIES (overviews of whole sessions, most related to the question; check details in the memory lines):\n"
+LINE_HEAD = "MEMORY LINES (exact words, by date):\n"
+
+
+def choose_summaries(convs, qs, S):
+    """v5_packets' rule (dama_test1): per question, session summaries by cosine to the question within 1,000 tokens,
+    shown in session order. -> {qid: [summary index]}"""
+    from dmbm.systems import rag as RG
+    from dmbm.systems.base import ntok
+    enc = lambda xs: RG.encoder().encode(xs, normalize_embeddings=True, batch_size=64)
+    out = {}
+    for c in convs:
+        sl = S.get(c["hid"], [])
+        scost = [ntok(x) + 1 for x in sum_texts(sl)]
+        svec = enc([s for _, s in sl]) if sl else np.zeros((0, 384))
+        mine = [q for q in qs if q["hid"] == c["hid"]]
+        qv = enc([RG.PREFIX + q["question"] for q in mine]) if mine else []
+        for q, v in zip(mine, qv):
+            out[q["qid"]] = sorted(T.pick(sorted(range(len(sl)), key=lambda i: -float(svec[i] @ v)), scost, SUM_BUDGET))
+    return out
+
+
+def sum_texts(sl):
+    return [f"[s:{k + 1}] ({d}) {s}" for k, (d, s) in enumerate(sl)]
+
+
+def packet(sums, lines):
+    """sums / lines: lists of rendered strings, or None for "this part is left out". With both: the M3 packet."""
+    if sums is not None and lines is not None:
+        return SUM_HEAD + "\n".join(sums) + "\n\n" + LINE_HEAD + "\n".join(lines)
+    return SUM_HEAD + "\n".join(sums) if sums is not None else LINE_HEAD + "\n".join(lines or [])
+
+
+def dama_packets(convs, qs, lines, S):
+    """The M3 construction for every arm of roles dama / dama_ua: chosen summaries, then the arm's lines in date order."""
+    chosen = choose_summaries(convs, qs, S)
+    text = {c["hid"]: render_lines(c) for c in convs}
+    P = defaultdict(dict)
+    for q in qs:
+        st = sum_texts(S.get(q["hid"], []))
+        for arm, _ in DAMA_ARMS:
+            P[arm][q["qid"]] = packet([st[i] for i in chosen[q["qid"]]], [text[q["hid"]][i] for i in lines[q["qid"]][arm]])
+    P["_summaries"] = chosen
+    return P
+
+
+# ------------------------------------------------------------------------------------------ run A (role "diag")
+def saved_inputs(convs, qs):
+    """Run CONFIG["saved"]'s packets (lines + chosen summaries), summaries and ua1500_sum rows, from an attached kernel
+    output (or DAMA_BEAM_SAVED_DIR). Every question and conversation must be there: nothing is silently re-made."""
+    tag = CONFIG["saved"]
+    root = os.environ.get("DAMA_BEAM_SAVED_DIR")
+    find = lambda name: sorted(glob.glob(f"{root}/**/{name}" if root else f"/kaggle/input/**/{name}", recursive=True), key=len)
+    paths = {k: find(f"beam_{tag}_{k}.jsonl") for k in ("packets", "summaries", "ua1500_sum")}
+    for k, v in paths.items():
+        if not v:
+            raise FileNotFoundError(f"beam_{tag}_{k}.jsonl not attached")
+    pk = {r["qid"]: r for r in map(json.loads, open(paths["packets"][0]))}
+    sm = {r["hid"]: [tuple(x) for x in r["summaries"]] for r in map(json.loads, open(paths["summaries"][0]))}
+    rows = {r["qid"]: r for r in map(json.loads, open(paths["ua1500_sum"][0]))}
+    miss_q = [q["qid"] for q in qs if q["qid"] not in pk or q["qid"] not in rows]
+    miss_c = [c["hid"] for c in convs if len(sm.get(c["hid"], [])) != len(BE.summary_sessions(c))]
+    if miss_q or miss_c:
+        raise ValueError(f"saved run {tag}: {len(miss_q)} questions / conversations {miss_c[:5]} missing or incomplete")
+    R["settings"]["saved"] = {"tag": tag, **{k: v[0] for k, v in paths.items()}}
+    return pk, sm, rows
+
+
+def gold_lines(conv, q, cap=GOLD_CAP):
+    """Every line of the question's evidence messages, in date order, up to `cap` tokens (None without evidence)."""
+    if not q["evidence"]:
+        return None
+    ev, out, used = set(q["evidence"]), [], 0
+    for t in conv["turns"]:
+        if t["mid"] in ev:
+            c = L.ntok(L.render(t, True)) + 1
+            if used + c > cap:
+                DIAG.setdefault(q["qid"], {})["gold_cut"] = True
+                break
+            out.append(t["i"]); used += c
+    return out
+
+
+def diag_packets(convs, qs, pk, junk, fixed, chosen_fixed, dense):
+    """Packets of DIAG_ARMS. Junk arm: the saved summaries with the saved chosen indices (an exact re-read)."""
+    by = {c["hid"]: c for c in convs}
+    rendered = {c["hid"]: render_lines(c) for c in convs}
+    P, LINES = defaultdict(dict), defaultdict(dict)
+    for q in qs:
+        conv, qid = by[q["hid"]], q["qid"]
+        text = rendered[q["hid"]]
+        sums = {"junk": [sum_texts(junk[q["hid"]])[i] for i in pk[qid]["chosen_summaries"]],
+                "fixed": [sum_texts(fixed.get(q["hid"], []))[i] for i in chosen_fixed[qid]], None: None}
+        for arm, src, sk in DIAG_ARMS:
+            idx = (pk[qid]["lines"][src.split(":", 1)[1]] if src and src.startswith("saved:") else
+                   gold_lines(conv, q) if src == "gold" else dense[qid] if src == "dense" else [])
+            if idx is None:
+                continue                                  # gold arm: questions without evidence are not read
+            LINES[arm][qid] = idx
+            P[arm][qid] = packet(sums[sk], [text[i] for i in idx] if src else None)
+    return P, LINES
+
+
+def evidence_in(conv, idx, q):
+    """Share of the question's evidence messages with at least one line in the packet (None without evidence)."""
+    if not q["evidence"]:
+        return None
+    have = {conv["turns"][i]["mid"] for i in idx}
+    return round(sum(m in have for m in q["evidence"]) / len(q["evidence"]), 4)
+
+
+# ------------------------------------------------------------------------------------------------- full context
+def fc_packets(convs, qs):
+    from transformers import AutoTokenizer
+    tok = AutoTokenizer.from_pretrained(READER)
+    count = lambda x: len(tok.encode(x, add_special_tokens=False))
+    P, kept = {}, {}
+    for c in convs:
+        lines = render_lines(c)
+        w = BE.window(lines, FC_TOKENS, count)
+        kept[c["hid"]] = {"lines": len(w), "of": len(lines)}
+        ctx = "\n".join(w)
+        for q in qs:
+            if q["hid"] == c["hid"]:
+                P[q["qid"]] = ctx
+    R["settings"]["full_context"] = {"tokens": FC_TOKENS, "kept": kept}
+    return {"full_context_32k": P}
+
+
+# ----------------------------------------------------------------------------------------------------- read, judge
+def read_arm(cli, arm, qs, P, conc, warm_first=False):
+    """Reads one arm in chunks with a time check between chunks. warm_first: one question of every history first, so
+    the rest of each history can reuse its cached prefix (if the server caches)."""
+    order = sorted([q for q in qs if q["qid"] in P[arm]], key=lambda q: (q["hid"], q["qid"]))
+    if warm_first:
+        first = {}
+        for q in order:
+            first.setdefault(q["hid"], q)
+        order = list(first.values()) + [q for q in order if first[q["hid"]] is not q]
+    cli.conc = conc
+    rows, t = [], time.time()
+    step = max(conc * 2, 8)
+    for k in range(0, len(order), step):
+        if left_h() <= 0:
+            R["notes"].append(f"{arm} stopped at {len(rows)} of {len(order)}: time limit"); break
+        part = order[k:k + step]
+        outs, ptoks, ms = cli([BE.reader_messages(P[arm][q["qid"]], q["question"]) for q in part], max_new=MAX_NEW)
+        for q, o, pt, m in zip(part, outs, ptoks, ms):
+            rows.append({"arm": arm, "qid": q["qid"], "hid": q["hid"], "type": q["type"], "question": q["question"], "response": o or "",
+                         "empty": not (o or "").strip(), "reader_prompt_tokens": pt, "reader_ms": m, "context_tokens": L.ntok(P[arm][q["qid"]])})
+    R["arms"][arm] = {"n": len(rows), "of": len(order), "minutes": round((time.time() - t) / 60, 1),
+                      "empty": sum(r["empty"] for r in rows), "mean_prompt_tokens": round(float(np.mean([r["reader_prompt_tokens"] for r in rows])) if rows else 0)}
+    log(f"read {arm}: {R['arms'][arm]}")
+    return rows
+
+
+_VLLM = {}
+
+
+def vllm_ready():
+    """vLLM's venv, installed once per kernel."""
+    if "ok" not in _VLLM:
+        _VLLM["ok"] = Bm.install_vllm(B3.VLLM)
+    return _VLLM["ok"]
+
+
+def read_all(P, qs, arms, conc, warm_first=False, extra=()):
+    ROWS = {}
+    if not vllm_ready():
+        R["errors"]["vllm"] = "install failed"; return ROWS
+    srv = B3.Srv(READER, "0,1", PORT, max_len=V5.MAX_LEN, util=0.92, max_seqs=64, extra=extra)
+    ok = srv.start()
+    if not ok and extra:
+        R["notes"].append(f"reader did not start with {list(extra)}; started without")
+        srv = B3.Srv(READER, "0,1", PORT, max_len=V5.MAX_LEN, util=0.92, max_seqs=64)
+        ok = srv.start()
+    if not ok:
+        R["errors"]["reader"] = "did not serve"; return ROWS
+    try:
+        cli = B3.Cli(READER, PORT, conc=conc)
+        for arm in arms:
+            if left_h() <= 0:
+                R["notes"].append(f"{arm} skipped: time limit"); continue
+            rows = read_arm(cli, arm, qs, P, conc, warm_first)
+            if rows:
+                ROWS[arm] = rows
+                BE.to_jsonl(OUT / "methods" / f"beam_{TAG}_{arm}.jsonl", rows)
+            save()
+    finally:
+        srv.stop()
+    return ROWS
+
+
+def judge_all(ROWS, qs, extra_first=None):
+    """Both judges over every arm's rows: rubric items with BEAM's prompt; for event ordering also every
+    (rubric event, response line) pair with BEAM's equivalence prompt."""
+    Q = {q["qid"]: q for q in qs}
+    for jk, model in JUDGES.items():
+        t = time.time()
+        srv = B3.Srv(model, "0,1", PORT, max_len=8192, util=0.90, max_seqs=128)
+        if not srv.start():
+            R["errors"][f"judge_{jk}"] = f"{model} did not serve"; continue
+        try:
+            cli = B3.Cli(model, PORT, conc=96)
+            for arm, rows in ROWS.items():
+                jobs, eq = [], []
+                for r in rows:
+                    q = Q[r["qid"]]
+                    for i, item in enumerate(q["rubric"]):
+                        jobs.append((r, i, BE.judge_messages(item, r["response"])))
+                    if q["type"] == "event_ordering":
+                        sl = BE.system_lines(r["response"])
+                        r["eo_lines"] = len(sl)
+                        for ri, ref in enumerate(q["rubric"]):
+                            for si, s in enumerate(sl):
+                                eq.append((r, ri, si, BE.equiv_messages(ref, s)))
+                outs, _, _ = cli([m for _, _, m in jobs], max_new=300)
+                items = defaultdict(dict)
+                for (r, i, _), o in zip(jobs, outs):
+                    items[r["qid"]][i] = BE.parse_score(o)
+                eqo, _, _ = cli([m for *_, m in eq], max_new=4) if eq else ([], [], [])
+                same = defaultdict(set)
+                for (r, ri, si, _), o in zip(eq, eqo):
+                    if BE.is_yes(o):
+                        same[r["qid"]].add((ri, si))
+                for r in rows:
+                    q = Q[r["qid"]]
+                    sc = [items[r["qid"]].get(i) for i in range(len(q["rubric"]))]
+                    eo = None
+                    if q["type"] == "event_ordering":
+                        s = same[r["qid"]]
+                        eo = BE.event_order_score(q["rubric"], BE.system_lines(r["response"]), lambda ri, si: (ri, si) in s)
+                    r[f"{jk}_items"], r[f"{jk}_unparsed"], r[f"{jk}_eo"] = sc, sum(x is None for x in sc), eo
+                    r[f"{jk}_score"] = BE.question_score(q, sc, eo)
+                    r[f"{jk}_rubric_mean"] = BE.question_score({"type": "x"}, sc)
+                BE.to_jsonl(OUT / "methods" / f"beam_{TAG}_{arm}.jsonl", rows)
+        finally:
+            srv.stop(drop_weights=True)
+        R["stages"][f"judge_{jk}"] = round((time.time() - t) / 60, 1)
+        save()
+    for rows in ROWS.values():
+        for r in rows:
+            got = [r[f"{jk}_score"] for jk in JUDGES if f"{jk}_score" in r]
+            if got:
+                r["score"] = float(np.mean(got))
+    for arm, rows in ROWS.items():
+        BE.to_jsonl(OUT / "methods" / f"beam_{TAG}_{arm}.jsonl", rows)
+
+
+def report(ROWS):
+    out = [f"# DAMA on BEAM, run {TAG} ({time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}{', SMOKE' if SMOKE else ''})", "",
+           f"Role {ROLE}, conversations {SPEC}. Reader {READER}. Score: BEAM's (mean rubric score; event ordering tau_norm), "
+           "x100. `score` = mean of the two judges.", ""]
+    for arm, rows in ROWS.items():
+        by_split = defaultdict(list)
+        for r in rows:
+            by_split[r["hid"].split(":")[0]].append(r)
+        for sp, rs in sorted(by_split.items()):
+            cols = []
+            for key in ("score", "jq_score", "jl_score"):
+                if any(key in r for r in rs):
+                    s = BE.split_score([r for r in rs if key in r], key)
+                    cols.append((key, s))
+            if not cols:
+                continue
+            out += [f"## {arm} | {sp} (n = {len(rs)})", "", "| judge | overall | " + " | ".join(BE.TYPES) + " |",
+                    "|---|---|" + "---|" * len(BE.TYPES)]
+            for key, s in cols:
+                out.append(f"| {key} | {100 * s['overall']:.1f} | " + " | ".join(f"{100 * s['per_type'].get(t, float('nan')):.1f}" for t in BE.TYPES) + " |")
+            ev = [r["evidence_share"] for r in rs if r.get("evidence_share") is not None]
+            out += ["", f"empty responses {sum(r['empty'] for r in rs)}; unparsed judge items "
+                    f"{sum(r.get('jq_unparsed', 0) + r.get('jl_unparsed', 0) for r in rs)}; mean context tokens "
+                    f"{np.mean([r['context_tokens'] for r in rs]):.0f}" + (f"; evidence messages in packet {100 * np.mean(ev):.1f}%" if ev else ""), ""]
+    out += [f"- settings: `{json.dumps(R['settings'], default=str)[:3000]}`", f"- arms: `{json.dumps(R['arms'])}`",
+            f"- stages (min): `{json.dumps(R['stages'])}`", f"- notes: {R['notes']}", f"- errors: `{json.dumps(R['errors'])}`", f"- hours: {hours():.2f}"]
+    text = "\n".join(out) + "\n"
+    (OUT / f"RESULTS_BEAM_{TAG}.md").write_text(text)
+    print("=====BEGIN REPORT=====\n" + text + "=====END REPORT=====", flush=True)
+
+
+def write_summaries(S):
+    with open(OUT / f"beam_{TAG}_summaries.jsonl", "w") as f:      # right after the stage, so later runs can reuse them
+        for hid in sorted(S):
+            f.write(json.dumps({"hid": hid, "summaries": S[hid]}) + "\n")
+
+
+def write_packets(qs, lines, S, chosen):
+    with open(OUT / f"beam_{TAG}_packets.jsonl", "w") as f:
+        for q in qs:
+            f.write(json.dumps({"qid": q["qid"], "lines": lines.get(q["qid"], {}), "summaries": len(S.get(q["hid"], [])),
+                                "chosen_summaries": chosen.get(q["qid"], []), "diag": DIAG.get(q["qid"])}) + "\n")
+
+
+def run_diag(convs, qs):
+    """Run A. Order: saved inputs and the exact-re-read check (minutes), selector pass (identity check, diagnostics),
+    fixed summaries, packets, reading in DIAG_ARMS order. Judging happens in main()."""
+    pk, junk, saved_rows = saved_inputs(convs, qs)
+    arms = [a for a, _, _ in DIAG_ARMS]
+    R["settings"]["diag_arms"] = arms
+    empty = {q["qid"]: [] for q in qs}
+    if "rr_ua1500_junk" in arms:
+        P0, _ = diag_packets(convs, qs, pk, junk, {}, empty, empty)
+        mism = [k for k, v in P0["rr_ua1500_junk"].items() if L.ntok(v) != saved_rows[k]["context_tokens"]]
+        R["checks"]["junk_packet_tokens"] = {"mismatch": len(mism), "of": len(P0["rr_ua1500_junk"]), "examples": mism[:5]}
+        log("junk packet check:", R["checks"]["junk_packet_tokens"]); save()
+        if mism:
+            raise RuntimeError(f"the junk re-read is not exact: {len(mism)} packets differ from run {CONFIG['saved']}")
+    R["settings"]["selectors"] = check_selectors()
+    lines = dama_lines(convs, qs)
+    R["checks"]["ua1500_lines_identical"] = {"same": sum(lines[k]["ua1500_sum"] == pk[k]["lines"]["ua1500_sum"] for k in lines), "of": len(lines)}
+    log("selector identity:", R["checks"]["ua1500_lines_identical"]); save()
+    if not vllm_ready():
+        R["errors"]["vllm"] = "install failed"; return {}
+    S, chosen = {}, {q["qid"]: [] for q in qs}
+    if any(sk == "fixed" for _, _, sk in DIAG_ARMS):
+        t = time.time()
+        srv = B3.Srv(READER, "0,1", PORT, max_len=V5.MAX_LEN, util=0.92, max_seqs=64)
+        if not srv.start():
+            R["errors"]["summaries"] = "reader did not serve"; return {}
+        try:
+            S = summaries(convs)
+        finally:
+            srv.stop()
+        stage("summaries", t)
+        write_summaries(S)
+        chosen = choose_summaries(convs, qs, S)
+    else:
+        R["notes"].append("no arm uses new summaries: summary stage skipped")
+    P, LINES = diag_packets(convs, qs, pk, junk, S, chosen, {k: v["dense1500_sum"] for k, v in lines.items()})
+    write_packets(qs, {k: {a: LINES[a].get(k) for a, _, _ in DIAG_ARMS} for k in lines}, S, chosen)
+    R["checks"]["gold"] = {"questions": max([len(P[a]) for a in arms if a.startswith("gold")] or [0]),
+                           "cut_at_cap": sum(bool(d.get("gold_cut")) for d in DIAG.values())}
+    ROWS = read_all(P, qs, arms, conc=48)
+    by, Q = {c["hid"]: c for c in convs}, {q["qid"]: q for q in qs}
+    for arm, rows in ROWS.items():
+        for r in rows:
+            r["evidence_share"] = evidence_in(by[r["hid"]], LINES[arm][r["qid"]], Q[r["qid"]])
+    return ROWS
+
+
+# ------------------------------------------------------------------------------------------ run C (role "lines")
+SESS_HEAD = ("MEMORY LINES (exact words), grouped by conversation session, sessions in time order; "
+             "when two lines disagree, the later one is current:\n")
+
+
+def sess_packet(conv, idx, text):
+    """The same lines as the date-order packet, under one header per session (its number and date)."""
+    out, cur = [], None
+    for i in idx:
+        t = conv["turns"][i]
+        if t["session"] != cur:
+            cur = t["session"]
+            out.append(f"--- session {int(cur[1:]) + 1} ({t['date']}) ---")
+        out.append(text[i])
+    return SESS_HEAD + "\n".join(out)
+
+
+def ce_scores(rows):
+    """The untrained base reranker (the selector's starting point) on every pool line, pointwise, fp16 on GPU."""
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    from dama_model.selector import _config
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    tok = AutoTokenizer.from_pretrained(M.CE_ID)
+    m = AutoModelForSequenceClassification.from_pretrained(M.CE_ID, config=_config(M.CE_ID)).to(dev).eval()
+    if dev == "cuda":
+        m.half()
+    for r in rows:
+        out = []
+        for s in range(0, len(r["lines"]), 128):
+            b = tok([r["question"]] * len(r["lines"][s:s + 128]), r["lines"][s:s + 128], truncation=True, max_length=256,
+                    padding=True, return_tensors="pt").to(dev)
+            with torch.no_grad():
+                out += m(**b).logits.float().view(-1).cpu().tolist()
+        r["ce0"] = np.asarray(out)
+    del m
+    if dev == "cuda":
+        torch.cuda.empty_cache()
+
+
+def line_packets(convs, qs):
+    """Run C: per question and arm, the packet lines (turn indices, date order) and the packet text."""
+    import gc
+    import torch
+    from sentence_transformers import SentenceTransformer
+    from dama_agent.hybrid import HybridConfig
+    from dama_model.contract import read_cap
+    t = time.time()
+    keys = sorted({(p, c or 14000) for _, p, c, _, _ in LINE_ARMS.values() if p})     # (pool, read cap) row sets
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    bge = SentenceTransformer(v0.EMBED_ID, device=dev)
+    enc = lambda xs: bge.encode([L.BGE_PREFIX + x for x in xs], normalize_embeddings=True, convert_to_numpy=True, batch_size=128)
+    rows, LINES = {k: [] for k in keys}, defaultdict(dict)
+    for c in convs:
+        turns = c["turns"]
+        vec = bge.encode(L.key_texts(turns), batch_size=256 if dev == "cuda" else 16, normalize_embeddings=True, convert_to_numpy=True)
+        r = L.build_reader(turns, vec, enc)
+        base_cfg, cost = r.cfg, [L.ntok(x) + 1 for x in render_lines(c)]
+        mine = [q for q in qs if q["hid"] == c["hid"]]
+        for q, v in zip(mine, enc([q["question"] for q in mine])):
+            for arm, (m, _, _, b, _) in LINE_ARMS.items():
+                if m in ("dense", "bm25"):
+                    s = vec @ v if m == "dense" else np.asarray(r.sparse.bm25(q["question"]), dtype=np.float64)
+                    LINES[arm][q["qid"]] = sorted(int(i) for i in pack(s, cost, b))
+            for p in sorted({p for p, _ in keys}):
+                dk, bk, ek = POOLS[p]
+                r.cfg = HybridConfig(**{**base_cfg.__dict__, "dense_k": dk, "bm25_k": bk, "entity_k": ek})
+                row = {"id": q["qid"], **M.pool_row(r, turns, q["question"], v, [])}
+                for (p2, cap) in keys:
+                    if p2 == p:
+                        rows[(p, cap)].append({**row, "cap": read_cap(row["rrf"], row["cost"], pool_cap=cap)})
+            r.cfg = base_cfg
+        log(f"lines {c['hid']}: {len(turns)} turns, {len(mine)} questions, {(time.time() - t) / 60:.1f} min")
+    del bge; gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    stage("pools", t)
+    t = time.time()
+    M.M0.mkdir(parents=True, exist_ok=True)
+    need = {(p, c) for m, p, c, _, _ in LINE_ARMS.values() if m in SCORERS}
+    jobs = []
+    for m in SCORERS:
+        for (p, cap) in sorted(need):
+            f = M.M0 / f"beam_pools_{p}{cap}.jsonl"
+            M.sel_file(rows[(p, cap)], f, False)
+            jobs.append((f"score_{m}_{p}{cap}", M.train_args(f"score_{m}_{p}{cap}", None, f, epochs=0, init=selector_dir(m))))
+    rc = M.run_jobs(jobs)                                  # one job per GPU
+    R["settings"]["selector"] = {}
+    for m in SCORERS:
+        for (p, cap) in sorted(need):
+            name = f"score_{m}_{p}{cap}"
+            n = M.read_scores(name, rows[(p, cap)], key=f"sel_{m}", plus=None)
+            R["settings"]["selector"][name] = {"rc": rc.get(name), "scored": n, "of": len(rows[(p, cap)])}
+            if n != len(rows[(p, cap)]):
+                raise RuntimeError(f"{name} scored {n} of {len(rows[(p, cap)])} questions")
+            (M.M0 / f"beam_pools_{p}{cap}.jsonl").unlink()
+    stage("selector", t)
+    if any(v[0] == "ce0" for v in LINE_ARMS.values()):
+        t = time.time()
+        ce_scores(rows[("base", 14000)])
+        stage("ce0", t)
+    Q, by = {q["qid"]: q for q in qs}, {c["hid"]: c for c in convs}
+    for arm, (m, p, c, b, _) in LINE_ARMS.items():
+        if m in ("dense", "bm25"):
+            continue
+        key = f"sel_{m}" if m in SCORERS else m
+        for row in rows[(p, c or 14000)]:
+            LINES[arm][row["id"]] = sorted(int(row["idx"][i]) for i in pack(row[key], row["cost"], b))
+    for (p, cap), rs in rows.items():                       # the funnel per pool setting: pool -> lines read
+        for row in rs:
+            q = Q[row["id"]]; conv = by[q["hid"]]
+            DIAG.setdefault(row["id"], {})[f"{p}{cap}"] = {
+                "pool_lines": len(row["idx"]), "read_lines": int(np.sum(row["cap"])), "pool_evidence": evidence_in(conv, row["idx"], q),
+                "read_evidence": evidence_in(conv, [row["idx"][j] for j in np.flatnonzero(row["cap"])], q)}
+    del rows; gc.collect()
+    P = defaultdict(dict)
+    for conv in convs:
+        text = render_lines(conv)
+        for q in qs:
+            if q["hid"] != conv["hid"]:
+                continue
+            for arm, (*_, lay) in LINE_ARMS.items():
+                idx = LINES[arm][q["qid"]]
+                P[arm][q["qid"]] = sess_packet(conv, idx, text) if lay == "session" else packet(None, [text[i] for i in idx])
+    return P, LINES
+
+
+def saved_lines_check(LINES):
+    """Report only: the control's lines against run CONFIG["saved"]'s ua1500_sum lines (same selector, pool, cap)."""
+    tag, root = CONFIG["saved"], os.environ.get("DAMA_BEAM_SAVED_DIR")
+    if not tag:
+        return
+    hits = sorted(glob.glob(f"{root}/**/beam_{tag}_packets.jsonl" if root else f"/kaggle/input/**/beam_{tag}_packets.jsonl", recursive=True), key=len)
+    if not hits:
+        R["notes"].append(f"saved packets of run {tag} not attached: control identity not checked"); return
+    pk = {r["qid"]: r["lines"].get("ua1500_sum") for r in map(json.loads, open(hits[0]))}
+    mine = LINES["ua1500_nosum"]
+    R["checks"]["control_lines_identical"] = {"same": sum(pk.get(k) == v for k, v in mine.items()), "of": len(mine),
+                                              "saved_run": tag, "examples_differ": [k for k, v in mine.items() if pk.get(k) != v][:5]}
+    log("control identity:", R["checks"]["control_lines_identical"]); save()
+
+
+def run_lines(convs, qs):
+    R["settings"]["line_arms"] = {a: list(v) for a, v in LINE_ARMS.items()}
+    R["settings"]["pools"] = POOLS
+    if SCORERS:
+        R["settings"]["selectors"] = check_selectors()
+    P, LINES = line_packets(convs, qs)
+    saved_lines_check(LINES)
+    write_packets(qs, {q["qid"]: {a: LINES[a].get(q["qid"]) for a in LINE_ARMS} for q in qs}, {}, {})
+    ROWS = read_all(P, qs, list(LINE_ARMS), conc=48)
+    by, Q = {c["hid"]: c for c in convs}, {q["qid"]: q for q in qs}
+    for arm, rows in ROWS.items():
+        for r in rows:
+            r["evidence_share"] = evidence_in(by[r["hid"]], LINES[arm][r["qid"]], Q[r["qid"]])
+    return ROWS
+
+
+def drop_imported_cache():
+    """v0.Cache imports every /kaggle/input/**/llm_cache.sqlite at start. Run A attaches run ua100's output, whose
+    cache would answer the exact re-read from disk and make its noise floor zero by construction; no BEAM run should
+    reuse calls silently, so the imported rows are deleted (and counted)."""
+    n = v0.CACHE.db.execute("SELECT COUNT(*) FROM llm").fetchone()[0]
+    if n:
+        v0.CACHE.db.execute("DELETE FROM llm"); v0.CACHE.db.commit()
+    R["checks"]["llm_cache_rows_dropped"] = n
+    log("LLM cache rows dropped at start:", n)
+
+
+def main():
+    log("environment", v0.environment(), "config", CONFIG)
+    drop_imported_cache()
+    T.pip_install()
+    convs, qs = load_data()
+    by = {c["hid"]: c for c in convs}
+    global JUDGE_RESERVE_H
+    if not SMOKE:                       # ~2.2 s per row per judge (runs A and B, measured) + ~5 min to load each judge
+        n_rows = len(qs) * ((len(DAMA_ARMS) if ROLE in ("dama", "both", "dama_ua", "diag", "lines") else 0) + (1 if ROLE in ("full", "both") else 0))
+        JUDGE_RESERVE_H = round(0.2 + 2 * n_rows * 2.2 / 3600, 2)
+    R["settings"]["judge_reserve_h"] = JUDGE_RESERVE_H
+    ROWS = {}
+    if ROLE == "diag":
+        ROWS.update(run_diag(convs, qs))
+    if ROLE == "lines":
+        ROWS.update(run_lines(convs, qs))
+    if ROLE in ("dama", "both", "dama_ua"):
+        R["settings"]["selectors"] = check_selectors()   # fail now if a selector is missing or does not load
+        lines = dama_lines(convs, qs)
+        P = None
+        if vllm_ready():
+            t = time.time()
+            srv = B3.Srv(READER, "0,1", PORT, max_len=V5.MAX_LEN, util=0.92, max_seqs=64)
+            if srv.start():
+                try:
+                    S = summaries(convs)
+                finally:
+                    srv.stop()
+                stage("summaries", t)
+                write_summaries(S)
+                P = dama_packets(convs, qs, lines, S)
+                chosen = P.pop("_summaries")
+                write_packets(qs, lines, S, chosen)
+            else:
+                R["errors"]["summaries"] = "reader did not serve"
+        if P:
+            ROWS.update(read_all(P, qs, [a for a, _ in DAMA_ARMS], conc=48))
+            Q = {q["qid"]: q for q in qs}
+            for arm, rows in ROWS.items():
+                for r in rows:
+                    r["evidence_share"] = evidence_in(by[r["hid"]], lines[r["qid"]][arm], Q[r["qid"]])
+    if ROLE in ("full", "both"):
+        P = fc_packets(convs, qs)
+        ROWS.update(read_all(P, qs, ["full_context_32k"], conc=6, warm_first=True, extra=("--enable-prefix-caching",)))
+    save(); report(ROWS)
+    try:
+        judge_all(ROWS, qs)
+    except Exception as e:
+        R["errors"]["judge"] = repr(e)
+    save(); report(ROWS)
+    log(f"beam {TAG} done in {hours():.2f} h; errors: {R['errors'] or 'none'}")
+
+
+if __name__ == "__main__":
+    main()

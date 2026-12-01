@@ -1,3 +1,36 @@
+# DAMA
+
+## The working model (`DamaMemory`, 2026-11-27)
+
+`dama_model/memory.py` packages the whole tested pipeline in one object. It stores a history, builds a memory packet
+for a question (pool, then the DAMA-M selector, then 1,500 tokens), and asks a reader.
+
+```python
+from dama_model import DamaMemory
+mem = DamaMemory.load("synth_ua/model")              # selector folder: encoder/, heads, selector.json, provenance.json
+mem.add([{"session": "s1", "date": "3 March 2024", "speaker": "Asha", "text": "Her name is Pepper."}])
+pk = mem.packet("What is the cat called?")           # {"text", "ids", "tokens", "evidence_p", "ms"}
+out = mem.ask("What is the cat called?", generate)   # generate(messages, max_new) -> text, any chat LLM
+```
+
+From the command line:
+
+```bash
+python -m dama_model ask dama_model/example_history.json "What colour is the cat?" --selector synth_ua/model \
+    [--reader http://localhost:8000/v1 --model Qwen/Qwen3.5-9B] [--style assistant --current-date 2024/06/03]
+python -m dama_model chat HISTORY --selector DIR     # one question per line
+```
+
+Notes:
+
+- Install with `pip install -r requirements-model.txt`.
+- The selector `synth_ua` was trained on Conversation Chronicles and WildChat only, with no benchmark data; see its
+  `provenance.json`.
+- On CPU the selector takes about a minute per question over a full LoCoMo history, so serve on a GPU.
+- Parity with the benchmark runs and T4 timing are in `experiments/dama_release_2026-11-27`.
+
+The rest of this file covers the earlier Tier-1 models and the Memory Agent.
+
 # DAMA, Tier-1 model training (free Colab / Kaggle)
 
 This folder trains the small, fast models that the DAMA Memory Agent runs on every request, calibrates them,

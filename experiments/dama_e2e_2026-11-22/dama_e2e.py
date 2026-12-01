@@ -47,8 +47,10 @@ V5.JUDGE_RESERVE_H = 0.2 if SMOKE else 0.8
 log, OUT, D, STATE, R = v0.log, v0.OUT, v0.D, v0.STATE, V5.R
 PROMPT = "P4"
 ARMS = [("ua1500", "synth_ua", 1500), ("a0_3000", "a0", 3000), ("dense1500", "dense", 1500), ("synth1500", "synth", 1500),
-        ("ua500", "synth_ua", 500), ("ce0_1500", "ce0", 1500)]       # ce0: the untrained base reranker over the pool (run 2)
-_want = [a for a in os.environ.get("DAMA_E2E_ARMS", "ua1500,a0_3000,dense1500,synth1500,ua500").split(",") if a]
+        ("ua500", "synth_ua", 500), ("ce0_1500", "ce0", 1500),       # ce0: the untrained base reranker over the pool (run 2)
+        ("rag1500", "rag", 1500), ("rrf1500", "rrf", 1500)]           # run 3 baselines: raw-history RAG; the hybrid pool's rrf order
+RAG_ID = os.environ.get("DAMA_E2E_RAG", "Qwen/Qwen3-Embedding-0.6B")
+_want = [a for a in os.environ.get("DAMA_E2E_ARMS", "ua1500,rag1500,rrf1500").split(",") if a]
 ARMS = [x for x in ARMS if x[0] in _want]
 if not ARMS or ARMS[0][0] != "ua1500":
     raise ValueError(f"DAMA_E2E_ARMS must start with the base arm ua1500: {_want}")
@@ -109,6 +111,16 @@ def build_lines(items):
         t = time.time()
         ce_scores(rows)
         R["settings"]["ce0_minutes"] = round((time.time() - t) / 60, 1)
+    rag = {}
+    for arm, m, b in ARMS:
+        if m == "rag":
+            t = time.time()
+            try:
+                rag[arm] = rag_lines(items, b)
+            except Exception as e:                       # the run still reads the other arms
+                STATE["errors"][f"rag_{arm}"] = f"{type(e).__name__}: {str(e)[:300]}"
+            R["settings"]["rag_minutes"] = round((time.time() - t) / 60, 1)
+    ARMS[:] = [x for x in ARMS if x[1] != "rag" or x[0] in rag]      # a failed RAG arm is dropped, not read
     Q, out = {q["qid"]: q for q in items}, {a: {} for a, _, _ in ARMS}
     for row in rows:
         q = Q[row["id"]]
@@ -116,10 +128,41 @@ def build_lines(items):
         for arm, m, b in ARMS:
             if m == "a0":
                 ids = a0[row["id"]]
+            elif m == "rag":
+                ids = rag[arm][row["id"]]
+            elif m == "rrf":
+                ids = [row["dia"][i] for i in pack(row["rrf"], row["cost"], b)]
             else:
                 s = row["dense"] if m == "dense" else row[f"sel_{m}"]   # sel_synth / sel_synth_ua / sel_ce0
                 ids = [row["dia"][i] for i in pack(s, row["cost"], b)]
             out[arm][row["id"]] = sorted(ids, key=pos.get)
+    return out
+
+
+def rag_lines(items, budget):
+    """Run 3 baseline, raw-history RAG (as 2610.24671): Qwen3-Embedding-0.6B cosine between the question (query prompt)
+    and every turn of the whole history (no pool, no read cap), best lines packed to `budget` tokens."""
+    import torch
+    from sentence_transformers import SentenceTransformer
+    cuda = torch.cuda.is_available()
+    m = SentenceTransformer(RAG_ID, device="cuda" if cuda else "cpu")
+    if cuda:
+        m.half()
+    m.max_seq_length = 512
+    cache, out = {}, {}
+    for q in items:
+        r, turns = V.reader_of(q)
+        if id(r) not in cache:
+            if len(cache) > 32:
+                cache.clear()
+            cache[id(r)] = m.encode([M._ID.sub("", x) for x in r.texts], batch_size=64, normalize_embeddings=True, convert_to_numpy=True)
+        qv = m.encode([q["question"]], prompt_name="query", normalize_embeddings=True, convert_to_numpy=True)[0]
+        s = cache[id(r)] @ qv
+        out[q["qid"]] = [turns[int(i)]["dia"] for i in pack(s, [int(r.ntok[i]) for i in range(len(turns))], budget)]
+    R["settings"]["rag"] = {"model": RAG_ID, "items": len(out)}
+    del m
+    if cuda:
+        torch.cuda.empty_cache()
     return out
 
 

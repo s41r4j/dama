@@ -1,0 +1,8 @@
+# What DamaMemory (dama_model/memory.py) needs: the released model with the DAMA-M selector, CPU or GPU.
+# Versions as tested on 2026-11-27 (ssa CPU). transformers 5 is required: the selector's saved tokenizer uses TokenizersBackend.
+numpy>=1.24
+torch>=2.4
+transformers>=5.0
+safetensors>=0.4
+sentence-transformers>=5.0
+tiktoken>=0.7

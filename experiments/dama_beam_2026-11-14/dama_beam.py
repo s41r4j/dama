@@ -98,7 +98,30 @@ if CONFIG["role"] == "lines":
     if not _want or set(_want) - set(LINE_ARMS) or "ua1500_nosum" not in _want:
         raise ValueError(f"role lines: arms must name LINE_ARMS and include the control ua1500_nosum: {_want}")
     LINE_ARMS = {a: v for a, v in LINE_ARMS.items() if a in _want}
+# role "prompt" (2026-11-24, research plan 09 step E): run CONFIG["saved"]'s control packets re-read with a reader prompt
+# that writes NOTES first, then ANSWER (as P4 on LoCoMo / LongMemEval); only the ANSWER part is judged. Control: the
+# saved run's own `ua1500_nosum` rows (re-reads agree 92-95%, plateau diagnosis 08), so only the new arm is read here.
+NOTES_ARMS = {"ua1500_notes": "ua1500_nosum"}     # arm: the saved run's line arm whose packets it re-reads
+NOTES_MAX_NEW = 1200
+NOTES_RULES = """First write NOTES: list the memory lines that matter for the question, each with its date. Check three things and write down what you find: instructions or preferences the user gave earlier that apply here; facts that changed over time (the latest one is current); and statements that contradict each other. For dates and durations, work them out step by step from the dates shown. Keep the notes under 200 words.
+Then write one line that starts with "ANSWER:" followed by your reply to the user's message. In the reply, follow the user's earlier instructions and preferences. If memory statements contradict each other, say so, quote both and ask which one is correct. If MEMORY does not contain the answer, say that it is not there. Do not explain your notes in the reply."""
+
+
+def notes_messages(context, question):
+    return [{"role": "system", "content": BE.READER_SYSTEM},
+            {"role": "user", "content": f"MEMORY:\n{context}\n\n{NOTES_RULES}\n\nQuestion: {question}"}]
+
+
+def answer_part(text):
+    """The reply after the last "ANSWER:" (the whole text if the marker is missing): what the judges see."""
+    text = text or ""
+    k = text.rfind("ANSWER:")
+    return text[k + len("ANSWER:"):].strip() if k >= 0 else text.strip()
+
+
 DAMA_ARMS = ([(a, 0) for a, _, _ in DIAG_ARMS] if CONFIG["role"] == "diag" else
+             [(a, 1500) for a in NOTES_ARMS] if CONFIG["role"] == "prompt" else
+             [("msift1500", 1500)] if CONFIG["role"] == "msift" else
              [(a, v[3]) for a, v in LINE_ARMS.items()] if CONFIG["role"] == "lines" else
              [(a, b) for a, _, b in ARM_SPECS.get(CONFIG["role"], ARM_SPECS["dama"])])
 SCORERS = (sorted({v[0] for v in LINE_ARMS.values()} & {"synth", "synth_ua"}) if CONFIG["role"] == "lines" else
@@ -429,10 +452,14 @@ def read_arm(cli, arm, qs, P, conc, warm_first=False):
         if left_h() <= 0:
             R["notes"].append(f"{arm} stopped at {len(rows)} of {len(order)}: time limit"); break
         part = order[k:k + step]
-        outs, ptoks, ms = cli([BE.reader_messages(P[arm][q["qid"]], q["question"]) for q in part], max_new=MAX_NEW)
+        notes = arm in NOTES_ARMS
+        msg = notes_messages if notes else BE.reader_messages
+        outs, ptoks, ms = cli([msg(P[arm][q["qid"]], q["question"]) for q in part], max_new=NOTES_MAX_NEW if notes else MAX_NEW)
         for q, o, pt, m in zip(part, outs, ptoks, ms):
-            rows.append({"arm": arm, "qid": q["qid"], "hid": q["hid"], "type": q["type"], "question": q["question"], "response": o or "",
-                         "empty": not (o or "").strip(), "reader_prompt_tokens": pt, "reader_ms": m, "context_tokens": L.ntok(P[arm][q["qid"]])})
+            resp = answer_part(o) if notes else (o or "")
+            rows.append({"arm": arm, "qid": q["qid"], "hid": q["hid"], "type": q["type"], "question": q["question"], "response": resp,
+                         "empty": not resp.strip(), "reader_prompt_tokens": pt, "reader_ms": m, "context_tokens": L.ntok(P[arm][q["qid"]]),
+                         **({"raw": o or "", "answer_marker": "ANSWER:" in (o or "")} if notes else {})})
     R["arms"][arm] = {"n": len(rows), "of": len(order), "minutes": round((time.time() - t) / 60, 1),
                       "empty": sum(r["empty"] for r in rows), "mean_prompt_tokens": round(float(np.mean([r["reader_prompt_tokens"] for r in rows])) if rows else 0)}
     log(f"read {arm}: {R['arms'][arm]}")
@@ -783,6 +810,236 @@ def run_lines(convs, qs):
     return ROWS
 
 
+def run_prompt(convs, qs):
+    """Role "prompt": the saved run's packets (lines in date order) read with NOTES_ARMS' prompt. Identity check: each
+    rebuilt packet has the token count of the saved control row (`context_tokens`)."""
+    tag, root = CONFIG["saved"], os.environ.get("DAMA_BEAM_SAVED_DIR")
+    find = lambda name: sorted(glob.glob(f"{root}/**/{name}" if root else f"/kaggle/input/**/{name}", recursive=True), key=len)
+    pk_path, ctl_path = find(f"beam_{tag}_packets.jsonl"), find(f"beam_{tag}_ua1500_nosum.jsonl")
+    if not pk_path or not ctl_path:
+        raise FileNotFoundError(f"run {tag}'s packets or control rows are not attached")
+    pk = {r["qid"]: r["lines"] for r in map(json.loads, open(pk_path[0]))}
+    ctl = {r["qid"]: r for r in map(json.loads, open(ctl_path[0]))}
+    miss = [q["qid"] for q in qs if q["qid"] not in pk or q["qid"] not in ctl]
+    if miss:
+        raise ValueError(f"run {tag}: {len(miss)} questions missing, e.g. {miss[:3]}")
+    P, LINES, same = defaultdict(dict), defaultdict(dict), 0
+    for conv in convs:
+        text = render_lines(conv)
+        for q in qs:
+            if q["hid"] != conv["hid"]:
+                continue
+            for arm, src in NOTES_ARMS.items():
+                idx = pk[q["qid"]][src]
+                LINES[arm][q["qid"]] = idx
+                P[arm][q["qid"]] = packet(None, [text[i] for i in idx])
+            same += L.ntok(P[arm][q["qid"]]) == ctl[q["qid"]]["context_tokens"]
+    R["checks"]["control_packets_identical_tokens"] = {"same": same, "of": len(qs), "saved_run": tag}
+    R["settings"]["notes_prompt"] = NOTES_RULES
+    log("prompt role: packets rebuilt; token identity with the saved control:", R["checks"]["control_packets_identical_tokens"]); save()
+    if same < 0.99 * len(qs):
+        raise ValueError(f"rebuilt packets differ from run {tag}'s control: {same} of {len(qs)} identical")
+    ROWS = read_all(P, qs, list(NOTES_ARMS), conc=48)
+    by, Q = {c["hid"]: c for c in convs}, {q["qid"]: q for q in qs}
+    for arm, rows in ROWS.items():
+        for r in rows:
+            r["evidence_share"] = evidence_in(by[r["hid"]], LINES[arm][r["qid"]], Q[r["qid"]])
+        R["arms"][arm]["answer_marker"] = sum(r["answer_marker"] for r in rows)
+    return ROWS
+
+
+# ------------------------------------------------------------------------------------------- MemSifter baseline
+MS_ID = os.environ.get("DAMA_BEAM_MS", "zstanjj/MemSifter-4B-Thinking")
+MS_EMB, MS_SESS_TOK, MS_TOPK, MS_THINK, MS_BUDGET = "BAAI/bge-m3", 750, 20, 4096, 1500
+MS_TEMP, MS_CLOSE, MS_ANSWER = 0.6, "\n</think>\n\n<ranking>", 256   # ms2: a bare </think> let 11 of 13 keep reasoning    # toolkit: temperature 0.6, max_output_tokens 4096
+MS_ONLY0 = os.environ.get("DAMA_BEAM_MS_ONLY0", "") == "1" or CONFIG["arms"] == "only0"   # pre-declared half (README)
+MS_PROMPT = ("Given the following conversation sessions and a query, rank the sessions from most relevant to least relevant.\n\n"
+             "{history}\n\nQuery: {current}\n\nOutput your reasoning inside <think>...</think> tags, then output a comma-separated "
+             "list of 0-based session indices in descending order of relevance inside <ranking>...</ranking> tags. "
+             "Example for 3 sessions: <think> reasoning </think><ranking>2,0,1</ranking>")   # MemSifter toolkit, verbatim
+
+
+def ms_sessions(conv):
+    """Pseudo-sessions: consecutive messages of one BEAM batch, up to ~MS_SESS_TOK tokens (BEAM batches are 25-45K
+    tokens; MemSifter was trained on sessions of a few thousand tokens or less)."""
+    out, cur, used = [], [], 0
+    for m in conv["messages"]:
+        n = L.ntok(m["text"])
+        if cur and (m["batch"] != cur[-1]["batch"] or used + n > MS_SESS_TOK):
+            out.append(cur); cur, used = [], 0
+        cur.append(m); used += n
+    if cur:
+        out.append(cur)
+    return out
+
+
+def ms_history(sessions):
+    """MemSifter's construct_history_text / construct_session_text format (utils/session_process.py)."""
+    h = ""
+    for sid, sess in enumerate(sessions):
+        h += f"<session{sid}> <date>{sess[0]['date']}</date>\n"
+        k = {"user": 0, "assistant": 0}
+        for m in sess:
+            role = m["role"] if m["role"] in k else "user"
+            k[role] += 1
+            h += f"<{role}{k[role]}>{m['text']}</{role}>\n"
+        h += "</session>\n"
+    return h.strip()
+
+
+def ms_parse(text):
+    """robust_session_ranking_parse: indices after </think> inside <ranking>...</ranking>; [] if anything fails."""
+    try:
+        t = (text or "").split("</think>", 1)[1]
+        r = t.split("<ranking>", 1)[1].split("</ranking>", 1)[0]
+        return [int(x.strip()) for x in r.split(",")]
+    except Exception:
+        return []
+
+
+def ms_rank_all(port, prompts, conc=16):
+    """MemSifter's own request path (run ms1 used the readers' client: temperature 0, enable_thinking False, and
+    3,072 tokens, so no ranking closed its thinking). Raw /v1/completions on the chat-templated prompt (the template's
+    default thinking mode, as the toolkit's llm.chat), temperature 0.6 with the model's generation_config top_p/top_k,
+    a fixed seed, at most MS_THINK tokens (the toolkit's max_output_tokens). If the thinking is still open at that
+    budget, it is closed with "</think>" and MemSifter writes its ranking in at most MS_ANSWER more tokens (Qwen's
+    thinking-budget method); such rankings are counted as `forced`. Returns [(text, prompt_tokens, gen_tokens, forced)]."""
+    import urllib.request
+
+    def post(prompt, max_new):
+        body = {"model": "m", "prompt": prompt, "max_tokens": max_new, "temperature": MS_TEMP, "seed": v0.SEED,
+                "skip_special_tokens": False}
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/completions", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        for attempt in range(3):
+            try:
+                j = json.loads(urllib.request.urlopen(req, timeout=3600).read())
+                u = j.get("usage", {})
+                return j["choices"][0]["text"], int(u.get("prompt_tokens", 0)), int(u.get("completion_tokens", 0))
+            except Exception:
+                time.sleep(5 * (attempt + 1))
+        return None, 0, 0
+
+    def one(prompt):
+        text, pt, gt = post(prompt, MS_THINK)
+        if text is None:
+            return "", pt, gt, False
+        if "</think>" in text:
+            return text, pt, gt, False
+        more, _, g2 = post(prompt + text + MS_CLOSE, MS_ANSWER)
+        if "</ranking>" not in (more or ""):           # cut at the index list if the closing tag never came
+            import re
+            m = re.match(r"\s*([\d\s,]*\d)", more or "")
+            more = (m.group(1) if m else "") + "</ranking>"
+        return text + MS_CLOSE + more, pt, gt + g2, True
+
+    with ThreadPoolExecutor(conc) as ex:
+        return list(ex.map(one, prompts))
+
+
+def run_msift(convs, qs):
+    """Role "msift": MemSifter-4B-Thinking (2603.03379; trained on LoCoMo and LongMemEval, not BEAM) as a line
+    selector at the same reader and budget. bge-m3 picks the top MS_TOPK pseudo-sessions (as its toolkit), MemSifter
+    ranks them, and the packet takes their lines in ranked order up to MS_BUDGET tokens (date order in the packet).
+    An unparsed ranking falls back to the bge-m3 order (as the toolkit's rerank)."""
+    import gc
+    import torch
+    from sentence_transformers import SentenceTransformer
+    t0 = time.time()
+    emb = SentenceTransformer(MS_EMB, device="cuda" if torch.cuda.is_available() else "cpu")
+    emb.max_seq_length = 512
+    if torch.cuda.is_available():
+        emb.half()
+    jobs, meta = [], {}
+    for conv in convs:
+        sess = ms_sessions(conv)
+        E = emb.encode(["\n".join(f"{m['role']}: {m['text']}" for m in s) for s in sess], batch_size=32,
+                       normalize_embeddings=True, convert_to_numpy=True)
+        mine = [q for q in qs if q["hid"] == conv["hid"]]
+        Qv = emb.encode([q["question"] for q in mine], normalize_embeddings=True, convert_to_numpy=True)
+        for q, v in zip(mine, Qv):
+            top = np.argsort(-(E @ v), kind="stable")[:MS_TOPK].tolist()
+            meta[q["qid"]] = (conv, [sess[i] for i in top])
+            if not MS_ONLY0 or q["qid"].endswith(":0"):
+                jobs.append(q)
+    R["settings"]["msift"] = {"model": MS_ID, "embedder": MS_EMB, "session_tokens": MS_SESS_TOK, "top_k": MS_TOPK,
+                              "think_max": MS_THINK, "budget": MS_BUDGET, "temperature": MS_TEMP, "forced_close": MS_ANSWER,
+                              "only_index0": MS_ONLY0,
+                              "sessions_per_conv": round(float(np.mean([len(ms_sessions(c)) for c in convs])), 1)}
+    del emb; gc.collect(); torch.cuda.empty_cache()
+    stage("msift_prefilter", t0)
+    rank = {}
+    if not vllm_ready():
+        R["errors"]["vllm"] = "install failed"; return {}
+    srv = B3.Srv(MS_ID, "0,1", PORT, max_len=24576, util=0.90, max_seqs=16)
+    if not srv.start():
+        R["errors"]["msift"] = "MemSifter did not serve"; return {}
+    t1 = time.time()
+    try:
+        from transformers import AutoTokenizer
+        tok = AutoTokenizer.from_pretrained(MS_ID, trust_remote_code=True)
+        step, gate = 16, None
+        for k in range(0, len(jobs), step):
+            if left_h(JUDGE_RESERVE_H + 0.6 + 0.9) <= 0:    # keep time to read and judge (+ one chunk, ~0.9 h)
+                R["notes"].append(f"msift ranking stopped at {k} of {len(jobs)}: time limit"); break
+            part = jobs[k:k + step]
+            prompts = [tok.apply_chat_template([{"role": "user", "content": MS_PROMPT.format(
+                history=ms_history(meta[q["qid"]][1]), current=q["question"])}], tokenize=False, add_generation_prompt=True)
+                for q in part]
+            for q, (o, pt, gt, forced) in zip(part, ms_rank_all(PORT, prompts)):
+                rank[q["qid"]] = (ms_parse(o), pt, "</think>" in o and not forced, o[-300:], gt, forced)
+            log(f"msift ranked {min(k + step, len(jobs))}/{len(jobs)}")
+            if gate is None:                                  # README Run M: the 80% parse gate, on the first chunk
+                gate = sum(bool(rank[q["qid"]][0]) for q in part) / len(part)
+                R["checks"]["msift_gate_first_chunk"] = round(gate, 3)
+                if gate < 0.8:
+                    R["errors"]["msift"] = f"parse gate failed on first chunk: {gate:.2f}"; save(); return {}
+    finally:
+        srv.stop()
+    stage("msift_rank", t1)
+    P, LINES, parsed, prompt_tok = {"msift1500": {}}, {"msift1500": {}}, 0, []
+    for q in jobs:
+        if q["qid"] not in rank:
+            continue
+        conv, cand = meta[q["qid"]]
+        got, pt, closed, tail, _, _ = rank[q["qid"]]
+        order = list(dict.fromkeys(i for i in got if 0 <= i < len(cand)))
+        parsed += bool(order)
+        prompt_tok.append(pt)
+        order += [i for i in range(len(cand)) if i not in order]
+        text, by_mid = render_lines(conv), defaultdict(list)
+        for i, t in enumerate(conv["turns"]):
+            by_mid[t["mid"]].append(i)
+        chosen, used = [], 0
+        for si in order:
+            for m in cand[si]:
+                for i in by_mid[m["id"]]:
+                    c = L.ntok(text[i]) + 1
+                    if used + c <= MS_BUDGET:
+                        chosen.append(i); used += c
+        chosen = sorted(chosen)
+        LINES["msift1500"][q["qid"]] = chosen
+        P["msift1500"][q["qid"]] = packet(None, [text[i] for i in chosen])
+    R["checks"]["msift"] = {"ranked": len(rank), "of": len(jobs), "parsed": parsed, "closed_think": sum(v[2] for v in rank.values()),
+                            "forced": sum(v[5] for v in rank.values()),
+                            "prefilter_order_top10": sum(v[0][:10] == list(range(10)) for v in rank.values()),
+                            "parsed_unforced": sum(bool(v[0]) and not v[5] for v in rank.values()),
+                            "mean_gen_tokens": round(float(np.mean([v[4] for v in rank.values()]))) if rank else 0,
+                            "rank_min_per_q": round((time.time() - t1) / 60 / max(1, len(rank)), 2),
+                            "mean_prompt_tokens": round(float(np.mean(prompt_tok))) if prompt_tok else 0,
+                            "tail_examples": [v[3] for v in list(rank.values())[:3]]}
+    log("msift:", {k: v for k, v in R["checks"]["msift"].items() if k != "tail_examples"}); save()
+    BE.to_jsonl(OUT / f"beam_{TAG}_msift_rank.jsonl",
+                [{"qid": q, "ranking": v[0], "prompt_tokens": v[1], "closed_think": v[2], "gen_tokens": v[4], "forced": v[5],
+                 "tail": v[3], "lines": LINES["msift1500"].get(q)} for q, v in rank.items()])
+    ROWS = read_all(P, [q for q in qs if q["qid"] in P["msift1500"]], ["msift1500"], conc=48)
+    by, Q = {c["hid"]: c for c in convs}, {q["qid"]: q for q in qs}
+    for arm, rows in ROWS.items():
+        for r in rows:
+            r["evidence_share"] = evidence_in(by[r["hid"]], LINES[arm][r["qid"]], Q[r["qid"]])
+    return ROWS
+
+
 def drop_imported_cache():
     """v0.Cache imports every /kaggle/input/**/llm_cache.sqlite at start. Run A attaches run ua100's output, whose
     cache would answer the exact re-read from disk and make its noise floor zero by construction; no BEAM run should
@@ -799,10 +1056,13 @@ def main():
     drop_imported_cache()
     T.pip_install()
     convs, qs = load_data()
+    if ROLE == "msift" and MS_ONLY0:    # Run M's pre-declared half: question index 0 of each type per conversation
+        qs = [q for q in qs if q["qid"].endswith(":0")]
+        log("msift: index-0 half,", len(qs), "questions")
     by = {c["hid"]: c for c in convs}
     global JUDGE_RESERVE_H
     if not SMOKE:                       # ~2.2 s per row per judge (runs A and B, measured) + ~5 min to load each judge
-        n_rows = len(qs) * ((len(DAMA_ARMS) if ROLE in ("dama", "both", "dama_ua", "diag", "lines") else 0) + (1 if ROLE in ("full", "both") else 0))
+        n_rows = len(qs) * ((len(DAMA_ARMS) if ROLE in ("dama", "both", "dama_ua", "diag", "lines", "prompt", "msift") else 0) + (1 if ROLE in ("full", "both") else 0))
         JUDGE_RESERVE_H = round(0.2 + 2 * n_rows * 2.2 / 3600, 2)
     R["settings"]["judge_reserve_h"] = JUDGE_RESERVE_H
     ROWS = {}
@@ -810,6 +1070,10 @@ def main():
         ROWS.update(run_diag(convs, qs))
     if ROLE == "lines":
         ROWS.update(run_lines(convs, qs))
+    if ROLE == "prompt":
+        ROWS.update(run_prompt(convs, qs))
+    if ROLE == "msift":
+        ROWS.update(run_msift(convs, qs))
     if ROLE in ("dama", "both", "dama_ua"):
         R["settings"]["selectors"] = check_selectors()   # fail now if a selector is missing or does not load
         lines = dama_lines(convs, qs)
