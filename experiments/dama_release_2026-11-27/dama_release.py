@@ -54,7 +54,7 @@ sys.path.insert(0, str(code))
 exp = root / "experiments" if (root / "experiments").exists() else Path(glob.glob("/kaggle/input/**/experiments", recursive=True)[0])
 sys.path.insert(0, str(exp / "v2_2026-10-28"))
 import v2lib as L                                        # noqa: E402  loaders only (the same turns the runs used)
-from dama_model.memory import DamaMemory                 # noqa: E402
+from dama_model.memory import DamaMemory, base_id, unique_turn_ids  # noqa: E402
 
 
 def data():
@@ -73,8 +73,8 @@ def data():
     return convs, loco, lme
 
 
-def turns_of(ts):
-    return [{k: t[k] for k in ("dia", "session", "date", "date_raw", "speaker", "text") if k in t} for t in ts]
+def turns_of(ts):     # Rule R (README of dama_release_2026-11-27): repeated sessions get their own IDs
+    return unique_turn_ids([{k: t[k] for k in ("dia", "session", "date", "date_raw", "speaker", "text") if k in t} for t in ts])
 
 
 def pct(xs, p):
@@ -119,9 +119,9 @@ def main():
         total = (time.perf_counter() - t) * 1000
         h = hashlib.sha256(pk["text"].encode()).hexdigest()[:16]
         was = set(EXPECT[q["qid"]][3])
-        jac = len(was & set(pk["ids"])) / max(1, len(was | set(pk["ids"])))
+        jac = len(was & set(map(base_id, pk["ids"]))) / max(1, len(was | set(map(base_id, pk["ids"]))))
         rows.append({"qid": q["qid"], "bench": bench, "identical": h == EXPECT[q["qid"]][0], "jaccard": round(jac, 3),
-                     "added": sorted(set(pk["ids"]) - was), "dropped": sorted(was - set(pk["ids"])), "lines": len(pk["ids"]),
+                     "added": sorted(set(map(base_id, pk["ids"])) - was), "dropped": sorted(was - set(map(base_id, pk["ids"]))), "lines": len(pk["ids"]),
                      "tokens": pk["tokens"], "evidence_p": pk["evidence_p"], "ms": pk["ms"], "total_ms": total})
         for s in ("embed_query", "pool", "select", "pack"):
             ms[s].append(pk["ms"][s])
@@ -172,7 +172,7 @@ def batch_all(base, convs, loco, lme):
         was = set(EXPECT[q["qid"]][3])
         h = hashlib.sha256(pk["text"].encode()).hexdigest()[:16]
         rows.append({"qid": q["qid"], "bench": b, "identical": h == EXPECT[q["qid"]][0],
-                     "jaccard": round(len(was & set(pk["ids"])) / max(1, len(was | set(pk["ids"]))), 3)})
+                     "jaccard": round(len(was & set(map(base_id, pk["ids"]))) / max(1, len(was | set(map(base_id, pk["ids"])))), 3)})
     R["parity_batch_all"] = {bb: {"identical": sum(r["identical"] for r in rows if r["bench"] == bb), "of": sum(r["bench"] == bb for r in rows),
                                   "mean_jaccard": round(statistics.mean([r["jaccard"] for r in rows if r["bench"] == bb] or [0]), 4)}
                              for bb in ("locomo", "lme")}

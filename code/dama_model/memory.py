@@ -95,6 +95,34 @@ class Turn:
                 "date_raw": self.date_raw if self.date_raw is not None else self.date, "speaker": self.speaker, "text": self.text}
 
 
+def unique_turn_ids(turns: list[dict]) -> list[dict]:
+    """Give repeated turn IDs their own names, keeping every turn and the order: the k-th copy (k >= 2) of an ID
+    "<session>:<n>" becomes "<session>~k:<n>". For histories that hold one session more than once (LongMemEval-S,
+    13 of 500), before DamaMemory.add, which rejects repeated IDs. Turns without an ID and unique IDs are unchanged.
+    Rule R in experiments/dama_release_2026-11-27/README.md."""
+    used, out = set(), []
+    for t in turns:
+        key = "dia" if "dia" in t else ("id" if "id" in t else None)
+        if key is None:
+            out.append(t)
+            continue
+        tid = new = str(t[key])
+        k = 2
+        while new in used:
+            head, sep, tail = tid.rpartition(":")
+            new = f"{head}~{k}:{tail}" if sep else f"{tid}~{k}"
+            k += 1
+        used.add(new)
+        out.append(t if new == tid else {**t, key: new})
+    return out
+
+
+def base_id(tid: str) -> str:
+    """A turn ID without its repeat mark: "s1~2:3" -> "s1:3" (see unique_turn_ids). Evidence is matched on this."""
+    head, sep, tail = str(tid).rpartition(":")
+    return f"{head.split('~')[0]}:{tail}" if sep else str(tid).split("~")[0]
+
+
 def render(t: dict, time_notes: bool = False) -> str:
     from dama_agent.timeparse import annotate
     text = annotate(t["text"], t["date_raw"]) if time_notes else t["text"]

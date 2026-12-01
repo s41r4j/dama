@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
+import pytest
 from dama_agent.fake import FakeTier1
 from dama_model.memory import PACKET_HEAD, DamaMemory, Turn, key_texts, ntok, parse_answer, render
 
@@ -82,6 +83,23 @@ def test_cli_history_names_turns_and_builds_a_packet():
     m2 = DamaMemory(m.encode_docs, m.encode_query)
     m2.add([{k: v for k, v in t.items() if k != "id"} for t in h])        # the API names turns as the CLI does
     assert [t["dia"] for t in m2.turns] == [t["id"] for t in h]
+
+
+def test_repeated_sessions_get_their_own_ids():
+    """Rule R: a session that appears twice keeps both copies; the second is renamed "<session>~2:<n>"."""
+    from dama_model import base_id, unique_turn_ids
+    copy = [{"dia": f"s1:{n}", "session": "s1", "date": "2023/05/21", "speaker": "user", "text": f"t{n}"} for n in (0, 1)]
+    h = copy + [{"dia": "s2:0", "session": "s2", "date": "2023/05/22", "speaker": "user", "text": "x"}] + \
+        [{**t, "date": "2023/05/24"} for t in copy] + [{**copy[0], "date": "2023/06/01"}]
+    with pytest.raises(ValueError, match="duplicate"):
+        memory().add(h)
+    u = unique_turn_ids(h)
+    assert [t["dia"] for t in u] == ["s1:0", "s1:1", "s2:0", "s1~2:0", "s1~2:1", "s1~3:0"]
+    assert [{k: v for k, v in t.items() if k != "dia"} for t in u] == [{k: v for k, v in t.items() if k != "dia"} for t in h]
+    assert [base_id(t["dia"]) for t in u] == [t["dia"] for t in h]
+    assert unique_turn_ids(copy) == copy and base_id("plain") == "plain" and base_id("a~2") == "a"
+    m = memory(); n = len(m.turns); m.add(u)
+    assert [t["dia"] for t in m.turns[n:]] == [t["dia"] for t in u]
 
 
 if __name__ == "__main__":

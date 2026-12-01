@@ -67,7 +67,7 @@ exp = root / "experiments" if (root / "experiments").exists() else Path(glob.glo
 sys.path.insert(0, str(exp / "v2_2026-10-28"))
 import numpy as np                                        # noqa: E402
 import v2lib as L                                         # noqa: E402  the loader every run used
-from dama_model.memory import (DamaMemory, PACKET_HEAD, READER_MAX_NEW, ntok, pack, parse_answer, render,  # noqa: E402
+from dama_model.memory import (DamaMemory, base_id, unique_turn_ids, PACKET_HEAD, READER_MAX_NEW, ntok, pack, parse_answer, render,  # noqa: E402
                                strip_id)
 
 
@@ -119,8 +119,8 @@ def data():
     return keep, [s_items[q] for q in RAG_EXPECT if q in s_items]
 
 
-def turns_of(ts):
-    return [{k: t[k] for k in ("dia", "session", "date", "date_raw", "speaker", "text") if k in t} for t in ts]
+def turns_of(ts):     # Rule R (README of dama_release_2026-11-27): repeated sessions get their own IDs
+    return unique_turn_ids([{k: t[k] for k in ("dia", "session", "date", "date_raw", "speaker", "text") if k in t} for t in ts])
 
 
 def packet_text(by, ids):
@@ -148,7 +148,7 @@ def dama_arms(items, dev):
         ev = set(it["evidence"])
         for arm, pk in (("ua1500", ua), ("rrf1500", rrf)):
             P[arm][it["qid"]] = {"text": pk["text"], "ids": pk["ids"], "tokens": pk["tokens"],
-                                 "evidence_all": (ev <= set(pk["ids"])) if ev else None}
+                                 "evidence_all": (ev <= set(map(base_id, pk["ids"]))) if ev else None}
         info[it["qid"]] = {"lines": len(m.turns), "history_tokens": sum(ntok(render(t)) + 1 for t in m.turns),
                            "index_ms": ua["ms"]["index"], "per_question_ms": total - ua["ms"]["index"], "evidence_p": ua["evidence_p"]}
         del m, by
@@ -181,17 +181,18 @@ def rag_arm(items, dev, s_check=()):
             m.half()
         m.max_seq_length = 512
         for it in extra:                          # S parity: run 3's rag1500 packets on the same S histories
-            turns = it["turns"]
+            turns = unique_turn_ids(it["turns"])      # Rule R
             E = m.encode([strip_id(render(t)) for t in turns], batch_size=64, normalize_embeddings=True, convert_to_numpy=True)
             qv = m.encode([it["question"]], prompt_name="query" if "query" in (m.prompts or {}) else None, normalize_embeddings=True, convert_to_numpy=True)[0]
             ids = sorted((turns[int(i)]["dia"] for i in pack(E @ qv, [ntok(render(t)) + 1 for t in turns], 1500)),
                          key={t["dia"]: j for j, t in enumerate(turns)}.get)
             exp_ids = RAG_EXPECT[it["qid"]]
-            check[it["qid"]] = {"identical": ids == exp_ids, "jaccard": round(len(set(ids) & set(exp_ids)) / max(1, len(set(ids) | set(exp_ids))), 3)}
+            bids = [base_id(x) for x in ids]
+            check[it["qid"]] = {"identical": bids == exp_ids, "jaccard": round(len(set(bids) & set(exp_ids)) / max(1, len(set(bids) | set(exp_ids))), 3)}
         for it in part:
             if hours() > CONFIG["rag_stop_h"]:
                 return
-            turns = it["turns"]
+            turns = unique_turn_ids(it["turns"])      # Rule R
             E = m.encode([strip_id(render(t)) for t in turns], batch_size=64, normalize_embeddings=True, convert_to_numpy=True)
             qv = m.encode([it["question"]], prompt_name="query" if "query" in (m.prompts or {}) else None, normalize_embeddings=True, convert_to_numpy=True)[0]
             ids = sorted((turns[int(i)]["dia"] for i in pack(E @ qv, [ntok(render(t)) + 1 for t in turns], 1500)),
@@ -199,7 +200,7 @@ def rag_arm(items, dev, s_check=()):
             by, ev = {t["dia"]: t for t in turns}, set(it["evidence"])
             with lock:
                 out[it["qid"]] = {"text": packet_text(by, ids), "ids": ids, "tokens": sum(ntok(render(by[x])) + 1 for x in ids),
-                                  "evidence_all": (ev <= set(ids)) if ev else None}
+                                  "evidence_all": (ev <= set(map(base_id, ids))) if ev else None}
                 done[0] += 1
                 if done[0] % 10 == 0:
                     log(f"rag {done[0]}/{len(items)}")
