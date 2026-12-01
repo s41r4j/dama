@@ -1,0 +1,62 @@
+{
+  "reader": "qwen3.5:9b",
+  "engine": "Ollama",
+  "judge": "qwen2.5:7b",
+  "suite": "routed LME-S dev",
+  "comparisons": {
+    "single-session-preference": {
+      "off": {
+        "passed": 6,
+        "of": 16,
+        "explicit_declines": 6,
+        "wins_vs_off": 0,
+        "losses_vs_off": 0,
+        "delta_pp": 0.0,
+        "ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "median_input_tokens": 1890.0
+      },
+      "reader": {
+        "passed": 6,
+        "of": 16,
+        "explicit_declines": 7,
+        "wins_vs_off": 0,
+        "losses_vs_off": 0,
+        "delta_pp": 0.0,
+        "ci95_pp": [
+          0.0,
+          0.0
+        ],
+        "median_input_tokens": 1964.0
+      },
+      "lookup": {
+        "passed": 7,
+        "of": 16,
+        "explicit_declines": 7,
+        "wins_vs_off": 1,
+        "losses_vs_off": 0,
+        "delta_pp": 6.25,
+        "ci95_pp": [
+          0.0,
+          18.75
+        ],
+        "median_input_tokens": 1867.0
+      },
+      "both": {
+        "passed": 7,
+        "of": 16,
+        "explicit_declines": 7,
+        "wins_vs_off": 1,
+        "losses_vs_off": 0,
+        "delta_pp": 6.25,
+        "ci95_pp": [
+          0.0,
+          18.75
+        ],
+        "median_input_tokens": 1941.0
+      }
+    }
+  }
+}

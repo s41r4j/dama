@@ -24,6 +24,10 @@ python -m dama_model chat HISTORY --selector DIR     # one question per line
 Notes:
 
 - Install with `pip install -r requirements-model.txt`.
+- Turn IDs must be unique: `add` rejects an empty or repeated ID. LongMemEval repeats a whole session in 13 of 500
+  histories, so those repeats need their own IDs.
+- `advice_mode` (`--advice-mode`) is `off` by default. The other modes are opt-in and documented in
+  `experiments/dama_astra_advice`.
 - The selector `synth_ua` was trained on Conversation Chronicles and WildChat only, with no benchmark data; see its
   `provenance.json`.
 - On CPU the selector takes about a minute per question over a full LoCoMo history, so serve on a GPU.

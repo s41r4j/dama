@@ -1,10 +1,9 @@
 """DAMA v4 read-path checks (code/dama_agent/checks.py)."""
-import importlib.util
+import sys
 from pathlib import Path
 
-_spec = importlib.util.spec_from_file_location("checks", Path(__file__).resolve().parents[1] / "dama_agent/checks.py")
-C = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(C)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from dama_agent import checks as C
 
 TURNS = [
     {"dia": "D1:1", "speaker": "Caroline", "text": "Hey Mel! Good to see you! How have you been?"},

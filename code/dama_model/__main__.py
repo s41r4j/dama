@@ -50,7 +50,7 @@ def chat_reader(url: str, model: str, timeout: float = 300):
 
 
 def answer(mem, q: str, args, generate) -> None:
-    pk = mem.packet(q)
+    pk = mem.packet(q, args.style)
     if args.show_packet or generate is None:
         print(pk["text"]); print()
     ev = "" if pk["evidence_p"] is None else f", evidence probability {pk['evidence_p']:.2f}"
@@ -58,8 +58,7 @@ def answer(mem, q: str, args, generate) -> None:
     print(f"[{len(pk['ids'])} lines, {pk['tokens']} tokens{ev}; "
           f"{ms['embed_query'] + ms['pool'] + ms['select'] + ms['pack']:.0f} ms (+{ms['index']:.0f} ms index)]")
     if generate is not None:
-        out = mem.ask(q, generate, args.style, args.current_date)
-        print("ANSWER:", out["answer"])
+        print("ANSWER:", mem.ask(q, generate, args.style, args.current_date, packet=pk)["answer"])
 
 
 def main(argv=None) -> None:
@@ -76,12 +75,15 @@ def main(argv=None) -> None:
     p.add_argument("--current-date", default=None, help="for --style assistant")
     p.add_argument("--budget", type=int, default=None, help="packet tokens (default 1500)")
     p.add_argument("--show-packet", action="store_true")
+    from dama_model.advice import ADVICE_MODES
+    p.add_argument("--advice-mode", choices=ADVICE_MODES, default="off")
     args = p.parse_args(argv)
     if args.mode == "ask" and not args.question:
         p.error("ask needs a question")
 
     from dama_model.memory import DamaMemory
-    mem = DamaMemory.load(args.selector, device=args.device, **({"budget": args.budget} if args.budget else {}))
+    mem = DamaMemory.load(args.selector, device=args.device, advice_mode=args.advice_mode,
+                          **({"budget": args.budget} if args.budget else {}))
     mem.add(read_history(args.history))
     generate = chat_reader(args.reader, args.model) if args.reader else None
     print(f"[{len(mem.turns)} turns loaded{'' if args.selector else '; no selector: pool order'}]", file=sys.stderr)
