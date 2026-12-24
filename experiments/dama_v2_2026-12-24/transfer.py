@@ -16,6 +16,7 @@ for label in labels:
     weights,=inputs.rglob(label+".pt")
     rankers[label]=Ranker(weights,enc)
 out={label:[] for label in labels}
+audit="--audit" in sys.argv
 
 
 @torch.no_grad()
@@ -34,6 +35,9 @@ def measure(bench,hid,r,text,answer):
         out[label].append(dict(bench=bench,hid=hid,qid=r["qid"],strength=strength,n=len(spans),
                     first=y==0,lexical=int(x[:,7].argmax())==y,maxsim=int(x[:,0].argmax())==y,
                     learned=int(learned.argmax())==y))
+        if audit:
+            out[label][-1].update(target=y,category=r["type"],lengths=list(map(len,spans)),
+                evidence_count=len(set(r["evidence"])),scores=learned.tolist(),similarity=x[:,0].tolist())
 
 
 def rows(bench):
@@ -67,5 +71,5 @@ for split,start,stop in [("100K",2,20),("500K",0,35)]:
                             measure("beam",r["hid"],r,by[tid],r["ideal"])
 assert len(found)==530
 for label,rows_out in out.items():
-    filename="transfer" if label=="span" else label
+    filename="audit" if audit else "transfer" if label=="span" else label
     (Path("/kaggle/working")/(filename+".json")).write_text(json.dumps(rows_out))

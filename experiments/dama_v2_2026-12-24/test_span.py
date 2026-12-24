@@ -29,3 +29,18 @@ def test_context_and_teacher():
     x=context_features("When?",["Yes.","It happened.","2025."],q,docs)
     assert x.shape==(3,24) and x[1,-2]==1 and x[2,-1]==1
     assert x[0,16]>0 and x[1,16]==0
+
+
+def test_two_sentence_policies():
+    from sentence_audit import choices
+    picks=choices([0,4,2,3,1],[0,5,1,2,4])
+    assert picks==dict(single=[1],ranked=[1,3],neighbor=[1,2],cross=[1,4])
+    assert choices([1,1],[0,0])["neighbor"]==[0,1]
+    assert choices([1,2,3],[0,0,0])["neighbor"]==[1,2]
+
+
+def test_budget_preserves_winners_without_gold():
+    from question_budget import allocate
+    rows=[dict(scores=s,lengths=[10]*3,picks=dict(single=[0],ranked=[0,1]))
+          for s in ([3,2,1],[5,1,0])]
+    assert allocate(rows)==([{0,1,2},{0}],44,44)

@@ -272,3 +272,33 @@ and 74 right respectively. Adding both new choices raises that ceiling
 to 115 and 78. All four miss 11 and 35 respectively. Audit the shared
 misses for ambiguous labels and evidence spanning multiple sentences
 before further training. No reader run or promotion.
+
+### Shared misses and two-sentence coverage, 25 December
+
+Run `pack_transfer.py audit` on Kaggle CPU. `sentence_audit.py` checks
+all 239 ordered development outcomes against the prior saved decisions,
+then compares sentence selection within an already identified cited turn.
+Of 11 shared LongMemEval misses, four had exact anchors and six had
+multiple citations. Of 35 BEAM misses, just one had an exact anchor,
+34 had multiple citations, 20 concerned event ordering and nine concerned
+summarization. Bigram overlap is a particularly weak proxy here.
+
+| Policy | LongMemEval hits / 126 | Mean chars | BEAM hits / 113 | Mean chars |
+|---|---:|---:|---:|---:|
+| Previous head, one sentence | 108 | 126.5 | 68 | 124.3 |
+| Two highest scores | 121 | 220.8 | 93 | 211.3 |
+| Winner plus best neighbor | 120 | 210.8 | 89 | 206.2 |
+| Winner plus best other MaxSim | 121 | 217.1 | 94 | 205.5 |
+
+The mixed policy recovered 6 and 18 shared misses respectively. Its
+BEAM difference from the two highest scores spans −3.54 to +5.93 points
+(95% history bootstrap). Additional text costs substantially more than
+the one-sentence baseline. No reliable preference between the two.
+
+`question_budget.py` groups questions with multiple eligible turns.
+Reserve each winner, then allocate up to two additional sentences per
+turn by ascending score gap within the same per-question character cap
+as the two highest per turn. All eligible anchors were retained on 10/11
+versus 11/11 LongMemEval questions and 15/23 versus 15/23 BEAM questions.
+Reject this allocation rule. These counts exclude unanchored evidence,
+assume correct turn retrieval and do not measure answer accuracy.
