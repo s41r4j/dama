@@ -112,3 +112,20 @@ did not resolve the failure. Before another GPU run, inspect the evolution
 schema and response length constraints against the pinned upstream code.
 Do not silently drop evolution, score partial histories or substitute another
 method. The broader synthetic check is not a substitute for the 272-row run.
+
+### A-Mem bounded diagnostic
+
+The pinned evolution schema requires six fields, but allows unbounded arrays.
+`python pack_preflight.py bounded` uses the same synthetic history, model,
+compact xgrammar decoding, eager execution and 480-second process deadline
+as the dedicated A-Mem check. It restricts actions to the two handled by
+the adapter, limits neighbor arrays to the actual count (up to five) and
+caps tag arrays at six. The pinned source stays unchanged on disk.
+This is an adapted configuration and must be disclosed separately.
+
+Kaggle job s41r4j/dama-market-bounded v1 completed in 415.05 seconds for
+the adapter process. All three sessions were ingested. The writer issued 23
+evolution calls, zero malformed completions and zero length stops, with
+3,441 completion tokens. The retrieved packet contained the requested name.
+No holdout credit. This proves the small diagnostic can finish, without
+establishing accuracy or feasibility for 272 full histories.

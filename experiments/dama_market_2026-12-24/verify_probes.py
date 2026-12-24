@@ -29,3 +29,18 @@ def verify(folder, methods, traced):
 if __name__ == "__main__":
     verify(HERE/"out_writer",FIRST,False)
     verify(HERE/"out_trace",SECOND,True)
+
+
+def verify_bounded(folder):
+    status=json.loads((folder/"status.json").read_text())
+    r=json.loads((folder/"a_mem.json").read_text())
+    if (status!={"a_mem":0} or r["done"]!=3 or r["truncated"] or not r["found"]
+            or r["bounded"]!={"evolution":23,"malformed":0}
+            or r["usage"]["llm_calls"]!=23 or r["usage"].get("length_stops",0)
+            or "Error in memory evolution" in (folder/"a_mem.log").read_text()):
+        raise ValueError("incomplete bounded evolution")
+    print("A-Mem bounded verified", r["seconds"])
+
+
+if __name__=="__main__":
+    verify_bounded(HERE/"out_bounded")

@@ -37,11 +37,18 @@ def one(name):
         sessions = make_sessions(Session,Turn)
     start = time.monotonic()
     instance = cls(llm_url=BASE+"/v1",workdir=str(Path.cwd()/name))
+    stats = None
+    if os.environ.get("DAMA_BOUNDED")=="1":
+        from bounded_amem import install
+        assert name=="a_mem" and LONG and COMPACT_ONLY
+        stats=install()
     try:
         instance.ingest("demo",sessions)
         packet = instance.context("demo","What is my dog's name?","4 May 2023")
         result = dict(done=instance.done, truncated=instance.truncated,usage=dict(base.USAGE),
                       found="pepper" in packet.casefold(),seconds=round(time.monotonic()-start,2))
+        if stats is not None:
+            result["bounded"]=stats
         if TRACE:
             result["synthetic_packet"]=packet
             calls=Path("calls.jsonl")

@@ -129,3 +129,56 @@ coverage the mean changed by −10.94 points, a small post-hoc group.
 A citation at message granularity is insufficient supervision for deciding
 which chunks to retain. Next prioritize span-level answer support and
 neighbor context on independent training histories. Never train on dev judgments.
+
+## V2 support training
+
+Private Kaggle run `anonymousus3r/dama-v2-train`, 24 December. Train the
+selector with a frozen Stage 1B GTE encoder (fingerprint ae4d8abf9434cba7)
+and BGE retrieval. The existing loss rewards a high combined probability
+over positive candidates. The new arm also penalizes the strongest negative
+outranking the weakest positive using softplus(1 + negative − positive),
+weight 0.2. Skip this term if a row lacks either class. Labels identify
+supporting turns, not individual answer spans. This is a first training
+test for multi-turn support, separate from the rejected packet policy.
+
+Both arms start from scratch with the same seed 13, teacher, optimizer,
+four epochs, batch size 32 and learning rate 0.001. Prepare M6 and M1 in
+parallel before running one arm per T4. Use the original history split,
+excluding 1,648 generated rows for validation. Exclude rows with missing
+evidence or no positive from gradient updates. Use all 218 pinned LongMemEval
+dev rows for evaluation only. No BEAM or LongMemEval holdout training.
+The shared encoder was trained previously, so generated validation measures
+the selector split and cannot establish independent end-to-end generalization.
+
+Run `stage_training.py` to prepare the private archive, then `pack_train.py SHA256`
+with the staged digest. The archive contains private artifacts and must stay
+outside source control. Original digest
+45c158311c2aa9146079a550bd3687d7eb8794d3f2b9247f7a51e50fc9ad5e3d.
+Download the two fastnet directories under out_train. Run
+`python validate_training.py` to check checkpoint identity, all validation
+IDs and coverage. Primary diagnostic is paired complete evidence on generated
+multi-turn validation, with single and multi-turn pooled coverage and
+LongMemEval dev as checks. Use 10,000 history resamples with seed 0.
+Do not promote based on coverage alone. A reader comparison remains necessary.
+
+### First trained checkpoints
+
+Kaggle v1 completed. Each 288,129-parameter selector trained for 3,680
+steps on 29,445 eligible rows. Of 31,532 total, 1,648 were validation and
+439 were ineligible for training. Both checkpoint hashes and all 1,866
+evaluation records were verified. Run `PYTHONPATH=../../code python bundle_local.py`
+from this directory to link the original frozen encoder and check both
+models with the strict offline loader. The resulting directories depend
+on that local encoder. Keep weights, caches and private rows out of git.
+
+| Evidence coverage | Control | Support | Difference in points, 95% interval |
+|---|---:|---:|---:|
+| Generated multi-turn | 178/236 | 179/236 | +0.42 [−1.41, +2.36] |
+| Generated overall | 1,498/1,648 | 1,495/1,648 | −0.18 [−0.70, +0.32] |
+| LongMemEval annotated dev | 186/208 | 185/208 | −0.48 [−2.40, +0.96] |
+| LongMemEval multi-turn evidence | 119/137 | 118/137 | −0.73 [−3.65, +1.46] |
+
+Control a8de36ac5f572c61 and support 9d6a22c8673816b6 both loaded with
+encoder ae4d8abf9434cba7. No clear coverage advantage. No reader claim,
+promotion or further GPU spending for this loss. The next training target
+should distinguish answer-bearing spans from related but insufficient text.

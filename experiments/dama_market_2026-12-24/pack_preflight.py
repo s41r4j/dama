@@ -1,6 +1,7 @@
 import base64,io,json,tempfile,zipfile,sys
 trace = sys.argv[1:] == ["trace"]
-amem_only = sys.argv[1:] == ["amem"]
+bounded = sys.argv[1:] == ["bounded"]
+amem_only = bounded or sys.argv[1:] == ["amem"]
 long_probe = amem_only or sys.argv[1:] == ["long"]
 writer = long_probe or trace or sys.argv[1:] == ["writer"]
 from pathlib import Path
@@ -15,6 +16,7 @@ with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
     z.writestr("dmbm/systems/__init__.py","")
     z.write(here/"preflight.py","preflight.py")
     if writer:
+        z.write(here/"bounded_amem.py","bounded_amem.py")
         z.write(here/"long_probe.py","long_probe.py")
         z.write(here/"writer_probe.py","writer_probe.py")
         z.write(here/"trace_synthetic.py","trace_synthetic.py")
@@ -50,6 +52,9 @@ if writer:
     if amem_only:
         meta.update(id="s41r4j/dama-market-amem",title="DAMA Market Amem")
         script.write_text("import os\nos.environ['DAMA_AMEM_ONLY']='1'\n"+script.read_text())
+    if bounded:
+        meta.update(id="s41r4j/dama-market-bounded",title="DAMA Market Bounded")
+        script.write_text("import os\nos.environ['DAMA_BOUNDED']='1'\n"+script.read_text())
     if trace:
         meta.update(id="s41r4j/dama-market-trace",title="DAMA Market Trace")
         script=dest/"worker.py"
