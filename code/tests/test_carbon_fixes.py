@@ -707,6 +707,9 @@ def test_real_fastnet_training_serving_parity(bundled_fast, fast_experiment, tmp
     import sentence_transformers
 
     class LocalBGE:
+        def eval(self):
+            return self
+
         def encode(self, texts, *, normalize_embeddings, convert_to_numpy, **_kwargs):
             assert normalize_embeddings and convert_to_numpy
             return _bow(texts)
@@ -864,7 +867,7 @@ def test_hub_timeout_cache_and_defensive_copies(monkeypatch):
         again = hub.packet("scope", "blue tea")
         assert again["ids"] == ["1:1"] and again["ms"]["pack"] == pack_ms
         selector.assert_called_once()
-    assert not hub._batcher._thread.is_alive()
+    assert hub._batcher._threads and all(not worker.is_alive() for worker in hub._batcher._threads)
     with pytest.raises(RuntimeError, match="Batcher is closed"):
         hub._batcher.submit([])
 
@@ -930,8 +933,8 @@ def test_hub_manifest_persists_ids_and_restores_compatible_indexes(tmp_path, ind
         assert len(fast.encode_calls) == int(index_problem is not None)
         hub.add("scope", [_tea_turn("green tea")])
         assert [turn["dia"] for turn in mem.turns] == ["1:1", "1:3"]
-    assert not hub._qbatch._thread.is_alive()
-    assert not hub._fast._thread.is_alive()
+    assert hub._qbatch._threads and all(not worker.is_alive() for worker in hub._qbatch._threads)
+    assert hub._fast._threads and all(not worker.is_alive() for worker in hub._fast._threads)
 
 
 def test_memory_delete_and_build_recover_from_fast_store_errors(monkeypatch):
