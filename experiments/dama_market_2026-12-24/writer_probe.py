@@ -15,10 +15,14 @@ METHODS = ("a_mem","engram","mem0","memoryos","lightmem","graphiti_zep")
 
 COMPACT_ONLY = os.environ.get("DAMA_AMEM_ONLY")=="1"
 LONG = os.environ.get("DAMA_LONG_PROBE")=="1"
+DEV = os.environ.get("DAMA_DEV1")=="1"
 TRACE = os.environ.get("DAMA_SYNTHETIC_TRACE")=="1"
 
 
 def one(name):
+    if DEV:
+        from dev_history import run
+        return run(name,BASE,OUT)
     if TRACE:
         from trace_synthetic import trace
         Path("calls.jsonl").unlink(missing_ok=True)
@@ -84,6 +88,9 @@ def main():
            "--port","8011","--dtype","half","--tensor-parallel-size","2","--max-model-len","16384",
            "--gpu-memory-utilization","0.90","--max-num-seqs","16","--seed","0",
            "--disable-custom-all-reduce","--structured-outputs-config",config]
+    if DEV:
+        cmd=cmd[:-2]
+        cmd[cmd.index("16384")]="40960"
     if TRACE or LONG:
         cmd=(cmd if COMPACT_ONLY else cmd[:-2])+["--enforce-eager"]
     server = subprocess.Popen(cmd,start_new_session=True,stdout=(OUT/"server.log").open("w"),stderr=subprocess.STDOUT)
@@ -107,6 +114,21 @@ def main():
             targets=("memoryos","engram","lightmem","mem0","graphiti_zep","a_mem")
         if COMPACT_ONLY:
             targets=("a_mem",)
+        if DEV:
+            procs={}
+            try:
+                for name in ("mem0","lightmem"):
+                    procs[name]=subprocess.Popen([sys.executable,__file__,name],start_new_session=True,
+                        env=dict(os.environ,CUDA_VISIBLE_DEVICES=""),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                end=time.monotonic()+4200
+                while any(p.poll() is None for p in procs.values()) and time.monotonic()<end:
+                    time.sleep(5)
+                statuses={k:p.poll() for k,p in procs.items()}
+                (OUT/"status.json").write_text(json.dumps(statuses))
+            finally:
+                for p in procs.values():
+                    stop(p)
+            return
         for name in targets:
             if time.monotonic()-start>2250:
                 break

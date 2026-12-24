@@ -129,3 +129,30 @@ evolution calls, zero malformed completions and zero length stops, with
 3,441 completion tokens. The retrieved packet contained the requested name.
 No holdout credit. This proves the small diagnostic can finish, without
 establishing accuracy or feasibility for 272 full histories.
+
+## First full development history
+
+Stage with `python pack_preflight.py dev1`. The worker receives only the
+question, date and conversation for the lexicographically first non-abstention
+LongMemEval dev ID (01493427). No gold, evidence flags or saved answers.
+Mem0 and LightMem use separate processes and the same local Qwen3.5-9B
+writer with 40,960 context, thinking disabled, temperature zero and a
+70-minute shared ingestion and lookup deadline after startup. No synthetic
+trace or adapter output text is retained. Verify 47 sessions and 487 turns.
+LightMem's native user-only policy ignores assistant-only content including
+three initial assistant turns. Mem0 preserves both roles. This is a capacity
+and raw retrieval probe. Do not treat a nonempty packet as a correct answer.
+No clipping, reading, judging or holdout score is performed here.
+
+### Full-history outcome, 25 December
+
+Both processes returned zero and reported 47/47 sessions without truncation.
+Mem0 took 1,654.7 seconds to ingest, made 47 calls and returned a 457-token
+packet. LightMem took 2,632.0 seconds, made 179 calls and returned a 745-token
+packet. The two processes shared a writer concurrently. All 226 chat requests
+returned HTTP 200. The vLLM output handler logged an error during server
+shutdown after both adapters had completed. No length stops were reported.
+Adapter logs were suppressed for privacy, so internal optional updates cannot
+be independently verified. Do not extrapolate this single history to an
+accuracy claim. Next evaluate batching and reuse for histories with identical
+session inputs, while keeping each store isolated.

@@ -1,9 +1,10 @@
 import base64,io,json,tempfile,zipfile,sys
+dev = sys.argv[1:] == ["dev1"]
 trace = sys.argv[1:] == ["trace"]
 bounded = sys.argv[1:] == ["bounded"]
 amem_only = bounded or sys.argv[1:] == ["amem"]
 long_probe = amem_only or sys.argv[1:] == ["long"]
-writer = long_probe or trace or sys.argv[1:] == ["writer"]
+writer = dev or long_probe or trace or sys.argv[1:] == ["writer"]
 from pathlib import Path
 here=Path(__file__).resolve().parent
 src=here.parents[1]/"code"
@@ -15,6 +16,15 @@ with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
     z.writestr("dmbm/__init__.py","")
     z.writestr("dmbm/systems/__init__.py","")
     z.write(here/"preflight.py","preflight.py")
+    if dev:
+        rows=json.loads((here.parent/"dama_fast_2026-12-13/out_kaggle_stage2/lme_complete.json").read_text())
+        assert len(rows)==218 and all(r["split"]=="dev" for r in rows)
+        r=min((r for r in rows if not r["abs"]),key=lambda r:r["qid"])
+        assert r["qid"]=="01493427"
+        data={k:r[k] for k in ("qid","split","question","date")}
+        data["turns"]=[{k:t[k] for k in ("session","date","dia","speaker","text")} for t in r["turns"]]
+        z.writestr("dev.json",json.dumps(data))
+        z.write(here/"dev_history.py","dev_history.py")
     if writer:
         z.write(here/"bounded_amem.py","bounded_amem.py")
         z.write(here/"long_probe.py","long_probe.py")
@@ -45,6 +55,10 @@ if writer:
     path=dest/"kernel-metadata.json"
     meta=json.loads(path.read_text())
     meta.update(id="s41r4j/dama-market-writer",title="DAMA Market Writer",enable_gpu=True,machine_shape="NvidiaTeslaT4")
+    if dev:
+        meta.update(id="s41r4j/dama-market-dev1",title="DAMA Market Dev1")
+        script=dest/"worker.py"
+        script.write_text("import os\nos.environ['DAMA_DEV1']='1'\n"+script.read_text().replace("timeout=3600","timeout=7200"))
     if long_probe:
         meta.update(id="s41r4j/dama-market-long",title="DAMA Market Long")
         script=dest/"worker.py"

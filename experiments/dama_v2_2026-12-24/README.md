@@ -182,3 +182,56 @@ Control a8de36ac5f572c61 and support 9d6a22c8673816b6 both loaded with
 encoder ae4d8abf9434cba7. No clear coverage advantage. No reader claim,
 promotion or further GPU spending for this loss. The next training target
 should distinguish answer-bearing spans from related but insufficient text.
+
+## Within-turn sentence ranking
+
+Run `pack_span.py` for private Kaggle staging. Use frozen GTE features and a
+16-input neural ranker. The two GPU workers encode M1 and M6 in parallel.
+The small ranking head trains on CPU with seed 13 and 12 fixed epochs.
+This experiment addresses the choice of sentence within a known cited turn.
+It cannot establish end-to-end retrieval or reader improvement.
+
+Use only generated turns containing 2–64 sentences with a unique best answer
+anchor. Prefer an exact token sequence, then an answer bigram containing a
+term outside the query. Skip ties and answers without new content words.
+The question, sentence text, position and adjacent similarities determine
+scores. Answer text determines weak labels only. Hold out histories with the
+same CRC32 split as the selector. No benchmark rows enter this job.
+
+Primary check is top-one accuracy against frozen GTE MaxSim on eligible
+validation examples. Also compare first sentence and query-word coverage.
+Resample histories 10,000 times with seed 0. Require the lower 95% bound
+above zero before progressing to a benchmark transfer test. Inspect exact
+matches separately because bigram matches can be incidental. Run
+`PYTHONPATH=../../code python span_report.py` from this directory.
+
+### Generated validation
+
+13,135 eligible cited turns for training. The learned model picked the
+labeled sentence in 557/705 examples across 41 validation histories, versus
+535/705 for MaxSim, 388/705 for lexical overlap and 205/705 for first sentence.
+The learned gain was 3.12 percentage points [0.62, 5.87]. M6 accounted for
+21 of 22 net gains. On exact matches the difference was 160/194 versus
+157/194 [−4.76, +7.25 points]. Bigram labels are weak supervision.
+
+The CPU transfer check uses the same frozen weights and eligibility rules
+on cited turns from the 218 LongMemEval and 530 BEAM dev questions. Skip
+LongMemEval abstentions and BEAM questions without an ideal answer. Count
+each eligible cited turn once per question. Use only the reference answer
+to construct the evaluation label. Compare against MaxSim separately by
+benchmark with history-clustered uncertainty. This diagnostic assumes the
+correct source turn is already available. Require positive lower bounds
+on both before any reader run.
+
+### Frozen dev transfer results
+
+| Set | Eligible turns | Questions | MaxSim | Learned | Difference in points (95% interval) |
+|---|---:|---:|---:|---:|---:|
+| LongMemEval | 126 | 113 | 112 | 108 | −3.17 [−7.75, +0.81] |
+| BEAM | 113 | 73 | 60 | 68 | +7.08 [−1.67, +16.10] |
+
+Exact matches alone yielded 74/81 versus 75/81 on LongMemEval and 5/6
+versus 4/6 on BEAM. The two benchmarks did not meet the transfer criterion.
+Keep the ranker isolated. No reader test or production change. The
+largest limitation is answer overlap as a proxy for sufficient evidence.
+The M6 gain on generated data is insufficient to justify sentence deletion.
