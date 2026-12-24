@@ -19,6 +19,26 @@ def pack(scores, cost, budget: int) -> list[int]:
     return out
 
 
+def pack_diverse(scores, cost, groups, budget: int, max_per_group: int = 3) -> list[int]:
+    """Score-ordered packing capped at `max_per_group` per group in pass 1, then filling remaining budget from deferred
+    candidates in pass 2."""
+    order = np.argsort(-np.asarray(scores, dtype=np.float64), kind="stable").tolist()
+    out, deferred, counts, used = [], [], {}, 0
+    for i in order:
+        g = groups[i]
+        if counts.get(g, 0) < max_per_group and used + cost[i] <= budget:
+            out.append(i)
+            counts[g] = counts.get(g, 0) + 1
+            used += cost[i]
+        else:
+            deferred.append(i)
+    for i in deferred:
+        if used + cost[i] <= budget:
+            out.append(i)
+            used += cost[i]
+    return out
+
+
 def covered(row, scores, budget: int) -> bool:
     if row.get("missing"):
         return False

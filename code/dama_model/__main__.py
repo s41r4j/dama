@@ -54,8 +54,9 @@ def answer(mem, q: str, args, generate) -> None:
     if args.show_packet or generate is None:
         print(pk["text"]); print()
     ev = "" if pk["evidence_p"] is None else f", evidence probability {pk['evidence_p']:.2f}"
+    deg = ", degraded" if pk.get("degraded") else ""
     ms = pk["ms"]
-    print(f"[{len(pk['ids'])} lines, {pk['tokens']} tokens{ev}; "
+    print(f"[{len(pk['ids'])} lines, {pk['tokens']} tokens{ev}{deg}; "
           f"{ms['embed_query'] + ms['pool'] + ms['select'] + ms['pack']:.0f} ms (+{ms['index']:.0f} ms index)]")
     if generate is not None:
         print("ANSWER:", mem.ask(q, generate, args.style, args.current_date, packet=pk)["answer"])
@@ -67,6 +68,13 @@ def main(argv=None) -> None:
     p.add_argument("history")
     p.add_argument("question", nargs="?")
     p.add_argument("--selector", help="a saved DAMA-M selector folder (e.g. synth_ua/model)")
+    p.add_argument("--fast", help="a saved DAMA-fast folder")
+    p.add_argument("--onnx", help="directory for CPU ONNX query caches")
+    p.add_argument("--onnx-quant", choices=["fp32", "int8"], default="fp32",
+                   help="ONNX query quantization (fp32 or int8)")
+    p.add_argument("--unified-dense", action=argparse.BooleanOptionalAction, default=None,
+                   help="override the DAMA-fast checkpoint's dense retrieval mode")
+    p.add_argument("--deadline-ms", type=float, default=None, help="fail open to pool order if selection exceeds this ms")
     p.add_argument("--device", default=None, help="cuda or cpu (default: what torch finds)")
     p.add_argument("--reader", help="OpenAI-compatible base URL, e.g. http://localhost:8000/v1")
     p.add_argument("--model", default="Qwen/Qwen3.5-9B")
@@ -80,13 +88,30 @@ def main(argv=None) -> None:
     args = p.parse_args(argv)
     if args.mode == "ask" and not args.question:
         p.error("ask needs a question")
+    if args.unified_dense and not args.fast:
+        p.error("--unified-dense requires --fast")
+    if args.selector and args.fast:
+        p.error("cannot combine --selector and --fast")
+    if args.onnx_quant != "fp32" and not args.onnx:
+        p.error("--onnx-quant requires --onnx")
 
     from dama_model.memory import DamaMemory
-    mem = DamaMemory.load(args.selector, device=args.device, advice_mode=args.advice_mode,
+    mem = DamaMemory.load(args.selector, device=args.device, fast_dir=args.fast, onnx_dir=args.onnx,
+                          unified_dense=args.unified_dense, deadline_ms=args.deadline_ms,
+                          advice_mode=args.advice_mode,
+                          **({"onnx_quant": args.onnx_quant} if args.onnx else {}),
                           **({"budget": args.budget} if args.budget else {}))
     mem.add(read_history(args.history))
     generate = chat_reader(args.reader, args.model) if args.reader else None
-    print(f"[{len(mem.turns)} turns loaded{'' if args.selector else '; no selector: pool order'}]", file=sys.stderr)
+    if args.fast and getattr(mem, "unified_dense", args.unified_dense):
+        mode_note = "; DAMA-fast (unified)"
+    elif args.fast:
+        mode_note = "; DAMA-fast"
+    elif args.selector:
+        mode_note = "; selector"
+    else:
+        mode_note = "; no selector: pool order"
+    print(f"[{len(mem.turns)} turns loaded{mode_note}]", file=sys.stderr)
     if args.mode == "ask":
         answer(mem, args.question, args, generate)
         return

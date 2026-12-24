@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 import re
 
+from dama_data.guard import Guard
+
 KINDS = ("single", "multi", "temporal", "inference")
 PROMPT = """Below is part of a long conversation between {a} and {b}. Each line has a number, its date and its speaker.
 
@@ -186,3 +188,179 @@ def date_ambiguous(history, evidence, min_chars: int = 40) -> bool:
     """True if an evidence line has an identical copy on another date (a "when" question about it has two answers)."""
     date = {t["dia"]: t["date"] for t in history["turns"]}
     return len({date[d] for d in expand_evidence(history, evidence, min_chars)}) > len({date[d] for d in evidence})
+
+
+# --------------------------------------------------------- v2 cross-session & cue-trigger user-assistant generator
+UA_V2_KINDS = ("cross_update", "cue_preference", "standing_instruction", "multi_session", "temporal_delta", "counterfactual")
+UA_V2_PROMPT = """Below are turns from multiple dated past conversations (episodes) between a user and an AI assistant. Each line has a number, its episode, its date and its speaker: [k] (ep=<ep>, <date>) <speaker>: <text>.
+
+{lines}
+
+Months later the same user asks the assistant questions that test long-term memory across these conversations. Write {n}
+realistic user questions. Rules:
+- Write them as the user would, in first/second person ("I", "my", "me" for the user and "you", "your" for the assistant).
+- Each question must be understandable on its own, without seeing the lines.
+- Do not ask anything that general knowledge could answer without these conversations.
+- Kinds to write: {kinds}.
+  "cross_update": a fact or plan changed across episodes; "ev" must include BOTH the old and new lines from at least 2 different episodes.
+  "cue_preference": an implicit recommendation or advice question (e.g. asking for a gift, activity, media, or restaurant) whose wording avoids repeating the exact keywords of the user's earlier stated preference; "ev" includes the user turn stating that preference.
+  "standing_instruction": an ongoing user constraint, rule, or preference (from a user turn) that the assistant must obey later.
+  "multi_session": requires combining 2 to 6 facts across at least 2 different episodes.
+  "temporal_delta": asks "how long between ..." or "how many days/months since ..."; "ev" spans at least 2 different episodes with dates.
+  "counterfactual": a preference or fact stated by a friend, quoted, or retracted by the user, testing speaker or status attribution.
+- "ev" lists 1 to 6 line numbers needed to answer, and nothing else.
+- "a" is a short answer (at most 20 words).
+
+Reply with only a JSON list, one object per question:
+[{{"kind": "cross_update", "q": "...", "a": "...", "ev": [2, 9]}}, ...]"""
+
+TWO_PERSON_V2_KINDS = ("cross_update", "multi_session", "temporal_delta", "counterfactual")
+TWO_PERSON_V2_PROMPT = """Below are dated episodes of a long conversation between {a} and {b}.
+Each line shows its number, episode, date and speaker.
+
+{lines}
+
+Write {n} questions that test memory across episodes of this dialogue.
+- Name {a} or {b} in each question and make the question understandable on its own.
+- Ask about concrete events, plans, choices or preferences established in the dialogue.
+- Use these kinds: {kinds}.
+  "cross_update": ask about a changed fact or plan, citing both the old and new statements.
+  "multi_session": ask for details that have to be combined across episodes.
+  "temporal_delta": ask how much time elapsed between events on different dates.
+  "counterfactual": test which person held a preference or whether a statement still holds, citing the lines that resolve the attribution.
+- "ev" lists 2 to 6 line numbers needed to verify the answer across at least two episodes.
+- "a" is a short answer (at most 20 words).
+
+Reply with only a JSON list:
+[{{"kind": "cross_update", "q": "...", "a": "...", "ev": [2, 9]}}, ...]"""
+
+
+def multi_episode_lines(history, episodes: list[int]) -> list[tuple[int, dict]]:
+    """[(number, turn)] for turns in `history["turns"]` whose episode is in `episodes`, in chronological order, numbered 1..M."""
+    ep_set = set(episodes)
+    return list(enumerate([t for t in history["turns"] if t["episode"] in ep_set], 1))
+
+
+def _render_multi_episode_lines(history, episodes: list[int]) -> str:
+    return "\n".join(
+        f"[{k}] (ep={t['episode']}, {t['date']}) {t['speaker']}: {t['text']}"
+        for k, t in multi_episode_lines(history, episodes)
+    )
+
+
+def is_single_user_history(history: dict) -> bool:
+    """Check the user count and single-user marker when present."""
+    users = history.get("users")
+    return (users is None or int(users) <= 1) and history.get("single_user") is not False
+
+
+def is_user_assistant_history(history: dict) -> bool:
+    """Accept histories declaring the user role or omitting speaker metadata."""
+    return "speakers" not in history or "user" in {s.casefold() for s in history["speakers"]}
+
+
+def build_ua_v2_prompt(history, episodes: list[int], n: int = 6, kinds=UA_V2_KINDS,
+                       *, allow_mixed: bool = False) -> str:
+    if not allow_mixed and not is_single_user_history(history):
+        raise ValueError("Refusing mixed-user history for UA v2 prompt; pass single-user history or allow_mixed=True")
+    if not is_user_assistant_history(history):
+        raise ValueError("UA v2 prompt requires user-assistant turns; use build_two_person_v2_prompt for named dialogues")
+    lines = _render_multi_episode_lines(history, episodes)
+    return UA_V2_PROMPT.format(lines=lines, n=n, kinds=", ".join(kinds[:n]))
+
+
+def build_two_person_v2_prompt(history, episodes: list[int], n: int = 6, kinds=TWO_PERSON_V2_KINDS) -> str:
+    """Build the cross-episode prompt for a named two-person dialogue."""
+    a, b = history["speakers"]
+    lines = _render_multi_episode_lines(history, episodes)
+    return TWO_PERSON_V2_PROMPT.format(a=a, b=b, lines=lines, n=n, kinds=", ".join(kinds[:n]))
+
+
+def parse_ua_v2_questions(output: str, history, episodes: list[int], *, max_answer_words: int = 30) -> list[dict]:
+    """Validate v2 cross-session & cue-trigger user-assistant teacher items."""
+    return _parse_v2_questions(output, history, episodes, UA_V2_KINDS, _PERSON, max_answer_words)
+
+
+def parse_two_person_v2_questions(output: str, history, episodes: list[int],
+                                  *, max_answer_words: int = 30) -> list[dict]:
+    """Validate named-dialogue questions and require evidence from multiple episodes."""
+    a, b = history["speakers"]
+    person = re.compile(rf"\b(?:{re.escape(a)}|{re.escape(b)})\b", re.I)
+    return _parse_v2_questions(output, history, episodes, TWO_PERSON_V2_KINDS, person, max_answer_words,
+                               all_multi_episode=True)
+
+
+def _parse_v2_questions(output, history, episodes, kinds, person, max_answer_words, *, all_multi_episode=False):
+    m = re.search(r"\[.*\]", output or "", flags=re.S)
+    if not m:
+        return []
+    try:
+        items = json.loads(m.group(0))
+    except json.JSONDecodeError:
+        return []
+    by = dict(multi_episode_lines(history, episodes))
+    out, seen = [], set()
+    for it in items if isinstance(items, list) else []:
+        if not isinstance(it, dict):
+            continue
+        q = str(it.get("q", "")).strip()
+        answer = it.get("a")
+        ans = "" if answer is None else str(answer).strip()
+        kind = str(it.get("kind", "")).strip().lower()
+        ev = it.get("ev")
+        if kind not in kinds or not (12 <= len(q) <= 300) or not (1 <= len(ans.split()) <= max_answer_words):
+            continue
+        if not isinstance(ev, list) or not (1 <= len(ev) <= 6):
+            continue
+        try:
+            nums = sorted({int(x) for x in ev})
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if any(x not in by for x in nums) or q.lower() in seen or not person.search(q):
+            continue
+        turns = [by[x] for x in nums]
+        needs_multi_episode = all_multi_episode or kind in ("cross_update", "multi_session", "temporal_delta")
+        if needs_multi_episode and len({t["episode"] for t in turns}) < 2:
+            continue
+        if kind == "temporal_delta":
+            dates = {str(t["date"]).strip() for t in turns if t.get("date")}
+            dates.discard("")
+            if len(dates) < 2:
+                continue
+        if kind in ("cue_preference", "standing_instruction") and not any(t["speaker"].casefold() == "user" for t in turns):
+            continue
+        if kind == "cue_preference":
+            q_toks = _content(q)
+            ev_toks = _content(" ".join(t["text"] for t in turns))
+            if len(q_toks) >= 4 and len(q_toks & ev_toks) / len(q_toks) >= 0.6:
+                continue
+        elif kind not in ("standing_instruction", "counterfactual"):
+            if not (_content(q + " " + ans) & _content(" ".join(t["text"] for t in turns))):
+                continue
+        seen.add(q.lower())
+        out.append({"kind": kind, "question": q, "answer": ans, "evidence": [t["dia"] for t in turns]})
+    return out
+
+
+def dedup_qa(items: list[dict]) -> list[dict]:
+    """Keep the first item for each question, ignoring case and whitespace differences."""
+    seen, out = set(), []
+    for item in items:
+        key = " ".join(item["question"].casefold().split())
+        if key not in seen:
+            seen.add(key)
+            out.append(item)
+    return out
+
+
+def filter_v2_leakage(items: list[dict], benchmark_texts, min_run: int = 5,
+                      min_matches: int = 1) -> tuple[list[dict], int]:
+    """Return kept items and the count of items that share runs with benchmark text."""
+    guard = Guard(benchmark_texts, n=min_run)
+    kept = []
+    for item in items:
+        question = item["question"]
+        combined = f"{question} {item['answer']}"
+        if not guard.leaked((question, combined), threshold=0.0, min_hits=min_matches):
+            kept.append(item)
+    return kept, len(items) - len(kept)

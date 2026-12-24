@@ -78,3 +78,13 @@ The 982 questions are pooled by question. The interval is a 95% paired bootstrap
 - **Freeze note:** the repository's `.gitignore` excludes `.md` files under `experiments/`. This file must be added with `git add -f` in the freeze commit, so the rules are inside the tagged commit.
 - **2026-12-08: the DeepSeek judge passed a live test** on 6 dev rows (6/6 replies parsed, USD 0.00014).
 - **2026-12-09: frozen.** The user approved the freeze on 9 Dec, ahead of the 12 Dec date, because no change was left to make. This file and the kernels above are committed under the tag `dama-v1-freeze`. No sealed row has been read.
+- **2026-12-09, after the tag: the holdout count guard was wrong (282; the split gives 272).**
+  - The LongMemEval kernel stopped 0.4 min in, at its own guard: "holdout has 272 questions, not 282". Only question IDs and splits had been computed; no holdout question, history or answer was read, and nothing was run.
+  - **272 is the holdout `lme_splits` (the tagged code) defines:** 500 − 218 dev − 9 `_abs` siblings of dev questions − 1 question whose answer session sits in a dev history. The 2026-10-30 v2b record shows the same counts. "282" in section 1 was 500 − 218, missing the two exclusions.
+  - The fix changes only the guard's number and two docstrings, in `dama_sealed_lme.py` and `k_sealed_lme/`. The question set, arms, order and analysis are unchanged. The pooled total for H1 and H2 is 272 + 700 = 972.
+  - Relaunched as kernel version 2.
+  - **Disclosure:** the LongMemEval holdout is not untouched. Two earlier systems were scored on it: v2 (28 Oct, 7B reader) and v2b (30 Oct, "second use"; DeepSeek judge). That was before DamaMemory existed. Since then, DAMA's choices were made on dev only, but the paper must say the holdout was used twice before. BEAM-1M has never been run.
+- **2026-12-10: results** (analysis as in section 2, saved in `sealed_analysis.txt`). All 3 kernels finished with no errors and no arm cut by time (n 272 + 700).
+  - **H1 passes:** +5.4 [+3.2, +7.8].
+  - **H2 passes:** +3.6 [+1.6, +5.7].
+  - BEAM-1M DAMA minus pool order: +0.4 [−1.7, +2.4].

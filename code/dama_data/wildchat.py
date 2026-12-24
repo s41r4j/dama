@@ -82,8 +82,17 @@ def make_history(hid: str, convs, mode: str) -> dict:
                 j += 1
                 turns.append({"i": len(turns), "dia": f"D{s + 1}:{j}", "speaker": role, "text": line, "date": date, "date_raw": date,
                               "session": s + 1, "episode": s})
+    episode_ips = [c["ip"] for c in convs]
+    users = len(set(episode_ips))
     return {"hid": hid, "speakers": ["user", "assistant"], "turns": turns, "episodes": len(convs), "mode": mode,
-            "users": len({c["ip"] for c in convs}), "conversations": [c["hash"] for c in convs]}
+            "users": users, "conversations": [c["hash"] for c in convs],
+            "episode_ips": episode_ips, "single_user": users == 1}
+
+
+def single_user_histories(histories) -> list[dict]:
+    """Keep histories marked as single-user, preferring the explicit user count."""
+    return [h for h in histories if h.get("users") == 1
+            or (h.get("users") is None and h.get("single_user") is True)]
 
 
 def _norm(text: str) -> str:
@@ -101,9 +110,11 @@ def dedup(convs) -> list[dict]:
     return out
 
 
-def make_histories(convs, n: int, seed: int = 13, sessions=(20, 40), drop_repeats: bool = True) -> list[dict]:
+def make_histories(convs, n: int, seed: int = 13, sessions=(20, 40), drop_repeats: bool = True,
+                   *, allow_topup: bool = True) -> list[dict]:
     """n histories of `sessions` conversations each; users with the most conversations first, topped up from users
-    with few. Each conversation is used once. drop_repeats: dedup() first (M6 ran before it existed, with False)."""
+    with few. Each conversation is used once. Set allow_topup=False to keep each history to one user.
+    drop_repeats: dedup() first (M6 ran before it existed, with False)."""
     if drop_repeats:
         convs = dedup(convs)
     rng = random.Random(seed)
@@ -111,8 +122,12 @@ def make_histories(convs, n: int, seed: int = 13, sessions=(20, 40), drop_repeat
     for c in convs:
         by[c["ip"]].append(c)
     users = sorted(by, key=lambda u: (-len(by[u]), u))
-    rich = [u for u in users if len(by[u]) >= 3]
-    filler = [c for u in users if len(by[u]) < 3 for c in by[u]]
+    min_user_sessions = 3 if allow_topup else max(1, sessions[0])
+    rich = [u for u in users if len(by[u]) >= min_user_sessions]
+    filler = [c for u in users if len(by[u]) < 3 for c in by[u]] if allow_topup else []
+    if not allow_topup:
+        for u in rich:
+            by[u].sort(key=lambda c: str(c["ts"]))
     rng.shuffle(filler)
     out = []
     for k in range(n):
@@ -123,11 +138,13 @@ def make_histories(convs, n: int, seed: int = 13, sessions=(20, 40), drop_repeat
             need = want - len(mine)
             mine += by[u][:need]
             by[u] = by[u][need:]
-            if len(by[u]) >= 3:                           # a heavy user's later conversations start the next history
+            if len(by[u]) >= min_user_sessions:
                 rich.insert(0, u)
+            if not allow_topup:
+                break
         while filler and len(mine) < want:
             mine.append(filler.pop())
-        if len(mine) < sessions[0]:
+        if len(mine) < sessions[0] or (not allow_topup and not mine):
             break
         out.append(make_history(f"wc{k}", mine, "chunk" if k % 2 == 0 else "turn"))
     return out

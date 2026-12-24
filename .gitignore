@@ -54,3 +54,6 @@ outputs/
 *.log
 *.sqlite*
 *.db
+
+# Generated Kaggle reader bundles include private evaluation inputs.
+/experiments/dama_fast_2026-12-13/k_*reader*/run_stage2.py

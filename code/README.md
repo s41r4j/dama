@@ -1,5 +1,29 @@
 # DAMA
 
+## Shared-memory deadlines (23 December 2026)
+
+With a deadline, DamaHub bounds the wait for a scope lock and retrieval worker using the time left before rendering. A timed-out wait produces an uncached empty packet marked `degraded=True` with `degraded_reason` equal to `scope_lock` or `pool_slot`. In-progress CPU or GPU work may still finish late. Track the observed elapsed time independently.
+
+For queued dense encoders, `lexical_reserve_ms` optionally ends the dense wait early to leave time for BM25 against the same fully indexed scope. The default is zero. For example, with a 100 ms deadline, 10 ms rendering reserve and 40 ms lexical reserve, the dense query has up to 50 ms. A successful lexical fallback is degraded, reports `degraded_reason="lexical"`, and bypasses the packet cache. If there is no positive match, the index needs rebuilding, or the reserve expires, the result may be empty. This option has no effect on normal reads without a deadline. Keep checking `ids`, `degraded`, and elapsed time independently. Only a reader evaluation can establish answer accuracy.
+
+## Preparing standalone memory
+
+For histories read repeatedly, call `memory.prepare_annotations()` after adding turns to pre-render dated lines without using a question. It returns the snapshot turn count. New turns render on demand until prepared. Deletion invalidates the prepared lines. Preparation uses additional RAM and is excluded from warm read timings. Measure it separately. The option does not cache whole answers or selected packets.
+
+For frequently reused standalone histories, `memory.prepare_annotations(count_tokens=True)` also caches o200k_base counts of newline-terminated lines with and without IDs. The last line is counted directly. Pruned packets and packets missing a required count use whole-packet tokenization. Deletion clears both caches. This experimental option increased preparation cost and did not consistently improve deadline behavior. Leave it off for lightly reused histories.
+
+For standalone DAMA-fast reads with a deadline, `DamaMemory(..., stop_expired=True)` limits the selector worker's wait for a parallel query and checks the remaining time before starting further scoring stages. The cutoff excludes the rendering reserve. An expired read uses the existing pool-order fallback. Running native operations and already-started query embeddings can still finish after return. This is opt-in and does not change DamaHub scheduling. For two standalone readers sharing an ONNX model, the [two-worker comparison](../docs/making-of-dama.md#2026-12-24-contention) found lower p99 with `stop_expired=True` and `colbert_spin=False`. In the [balanced LoCoMo comparison](../docs/making-of-dama.md#2026-12-24-factorial), keeping `colbert_spin=True` with `stop_expired=True` gave the fewest fallbacks. Set spinning when loading the ONNX model and expiry on each standalone memory. Check both latency and fallback rates on your workload. Standalone fast scorers can declare `needs_selector_items=False` to skip preparing stripped text. Explicit text selectors still receive it.
+
+For DAMA-fast with ONNX, `DamaMemory.load` and `DamaHub.load` accept `colbert_threads` independently of `bge_threads`. Supply a positive integer with both `fast_dir` and `onnx_dir`. Omitting it preserves the PyTorch thread count at session creation. In the [two-reader CPU study](../docs/making-of-dama.md#2026-12-24-threads), two GTE threads gave better throughput and fewer fallbacks. One thread reduced deadline misses but increased fallback on LoCoMo. These measurements cover standalone readers sharing a model. Benchmark the hub separately.
+
+## Experimental compact rendering (23 December 2026)
+
+Pass `compact_ids=True` to `DamaMemory.load` or `DamaHub.load` to omit generated ID prefixes from the reader text when the annotated packet exceeds the selection budget. The ordered `ids` field remains available. Dates, speakers and annotated turn content remain unchanged. Keep the default if the reader needs inline IDs. Check `rendered_tokens` for the actual size. Long annotations can still exceed the budget. This option changes reader inputs and is excluded from frozen evaluations.
+
+## Experimental assistant policy (21 December 2026)
+
+Pass `advice_mode="adaptive"` to `DamaMemory.load` or `DamaHub.load` with Arm B and use `style="assistant"` for both packet and message creation. Advice requests use a speaker-aware rank adjustment and personalized reader instructions. Event questions use length-adjusted retrieval scores only on fallback. The default remains off. This is a development option evaluated on LongMemEval only. It changes the reader protocol and is excluded from frozen comparisons.
+
 ## The working model (`DamaMemory`, 2026-11-27)
 
 `dama_model/memory.py` packages the whole tested pipeline in one object. It stores a history, builds a memory packet

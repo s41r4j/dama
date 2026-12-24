@@ -193,10 +193,34 @@ READER_SYSTEM = ("You are the assistant in a long, ongoing conversation with thi
                  "changed, point out contradictions, and say so when MEMORY does not contain the answer.")
 
 
-def reader_messages(context: str, question: str):
-    """Same for every arm; the question wrapper is BEAM's own long-context baseline prompt."""
-    return [{"role": "system", "content": READER_SYSTEM},
-            {"role": "user", "content": f"MEMORY:\n{context}\n\nNOTE: Only provide the answer without any explanations. \nQuestion: {question}"}]
+def reader_messages(context: str, question: str, notes: bool = False):
+    """Keep notes=False for primary BEAM comparisons (docs/ROADMAP.md §2.7).
+
+    Use notes=True only for experimental sensitivity checks.
+    """
+    if not notes:
+        user = f"MEMORY:\n{context}\n\nNOTE: Only provide the answer without any explanations. \nQuestion: {question}"
+    else:
+        user = (
+            f"MEMORY:\n{context}\n\n"
+            "First write `NOTES:` (under 180 words) checking: "
+            "(1) any standing user instructions or preferences, "
+            "(2) any state changes across dates where the latest date wins, "
+            "(3) any explicit contradictions (quote both statements), and "
+            "(4) step-by-step date calculations if relevant.\n"
+            "Then write `ANSWER:` followed by the final reply (preserve multi-line items if event ordering).\n"
+            f"Question: {question}"
+        )
+    return [{"role": "system", "content": READER_SYSTEM}, {"role": "user", "content": user}]
+
+
+def parse_beam_answer(text: str) -> str:
+    """Strip thinking blocks and prefer the last line-start ANSWER: header."""
+    t = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
+    matches = list(re.finditer(r"(?m)^[^\S\n]*ANSWER:", t))
+    if not matches:
+        matches = [m for m in re.finditer(r"(?<!\S)(?:NO[^\S\n]+ANSWER:|(ANSWER:))", t) if m.group(1)]
+    return t[matches[-1].end():].strip() if matches else t.strip()
 
 
 # ----------------------------------------------------------------------------------------------------------- judge
@@ -279,8 +303,15 @@ EQUIV_SYSTEM = """
         """
 
 
-def judge_messages(rubric_item: str, response: str):
-    return [{"role": "user", "content": JUDGE_PROMPT.replace("<rubric_item>", rubric_item).replace("<llm_response>", response or "")}]
+def judge_messages(rubric_item: str, response: str, question: str | None = None):
+    """Keep question=None for primary BEAM comparisons (docs/ROADMAP.md §2.7).
+
+    Supply the question only for experimental sensitivity checks.
+    """
+    prompt = JUDGE_PROMPT.replace("<rubric_item>", rubric_item).replace("<llm_response>", response or "")
+    if question is not None:
+        prompt = prompt.replace("- RUBRIC CRITERION", f"- QUESTION ASKED: {question}\n- RUBRIC CRITERION", 1)
+    return [{"role": "user", "content": prompt}]
 
 
 def equiv_messages(reference: str, system: str):

@@ -1,6 +1,6 @@
 """DAMA sealed run, LongMemEval-S (docs/ROADMAP.md Phase 1-2; built 2026-12-03 from ../dama_lmem_2026-11-29/dama_lmem.py).
 
-split "holdout": the 282 sealed holdout questions (only with CONFIG["unseal"] == SEAL_KEY, set by the sealed kernel after
+split "holdout": the 272 sealed holdout questions (500 - 218 dev - 9 dev siblings - 1 answer in a dev history) (only with CONFIG["unseal"] == SEAL_KEY, set by the sealed kernel after
 the freeze tag). split "dev": the dress rehearsal, N_DEV fixed dev questions, with packet parity against e2e run 3.
 Arms (reading order): ua1500 (DamaMemory + synth_ua, the shipped model), rrf1500 (same pool, no selector), rag1500
 (Qwen3-Embedding-0.6B over every turn), dense1500 (bge-small over every turn: the index's own vectors), ce0_1500 (the
@@ -92,7 +92,7 @@ def fetch(env, url, name):
 
 
 def data():
-    """S's questions of CONFIG["split"]: holdout = all 282; dev = N_DEV fixed dev questions (sorted qids, seed 5 sample)."""
+    """S's questions of CONFIG["split"]: holdout = all 272; dev = N_DEV fixed dev questions (sorted qids, seed 5 sample)."""
     import random
     s_path = fetch("DAMA_LMEM_S", L.LME_URL, "longmemeval_s_cleaned.json")
     R["settings"]["sha256"] = {"s": sha256(s_path)}
@@ -103,8 +103,8 @@ def data():
         if KAGGLE and len(qids) != 218:
             raise ValueError(f"S dev split has {len(qids)} questions, not run 3's 218")
         qids = sorted(random.Random(5).sample(qids, min(int(CONFIG["n_dev"]), len(qids))))
-    elif len(qids) != 282:
-        raise ValueError(f"holdout has {len(qids)} questions, not 282")
+    elif len(qids) != 272:
+        raise ValueError(f"holdout has {len(qids)} questions, not 272")
     qids = qids[:int(os.environ.get("DAMA_LMEM_N", 10**9))]
     items = [it for it in L.load_lme(s_path, want=(split,), meta=meta) if it["qid"] in set(qids)]
     if any(it["split"] != split for it in items) or len(items) != len(qids):
