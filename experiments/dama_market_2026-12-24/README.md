@@ -30,3 +30,36 @@ The [repository checked](https://github.com/SongW-SW/MemRouter/tree/2f0639767278
 contained only a README. Resolve the weights or document and validate a reproduction
 before locking the roster. Never substitute an unrelated router or average surviving arms.
 An audit of row structure cannot establish adapter fidelity or full ingestion.
+
+## Adapter checks and historical evidence
+
+`python pack_preflight.py` stages the private CPU check. All six available
+writer adapters imported, including pinned A-Mem, MemoryOS and LightMem.
+Graphiti driver imports and two independent FalkorDB graphs passed. This
+checks storage isolation only. The writer variant (`python pack_preflight.py writer`)
+pins the package versions and uses Qwen3.5-9B via vLLM 0.32.0 on two T4s.
+DMBM3 logs showed that automatic backend selection rejected compact JSON.
+The new synthetic probe requires xgrammar with whitespace suppression, fails
+closed on startup errors and runs each adapter in a fresh process. Test
+two short sessions and look for the dog's name in retrieved context.
+Report truncation, length stops and call counts separately.
+
+`python legacy_dev.py` matches 300 historical LoCoMo dev IDs, questions, categories,
+conversation indices and references. It compares only the Qwen label, since
+DMBM4 has a single judge. The DAMA rows require qwen_label because qwen_correct
+was subsequently overwritten by the Llama judge.
+
+| Historical P4 method | All 300, Qwen % | Mean input tokens |
+|---|---:|---:|
+| DAMA ua1500 | 83.33 | 1,909 |
+| Mem0 | 59.00 | 828 |
+| A-Mem | 37.67 | 848 |
+| MemoryOS | 45.33 | 5,474 |
+| LightMem | 50.67 | 1,144 |
+| ENGRAM | 66.33 | 1,540 |
+| Chunk RAG | 72.00 | 3,270 |
+| Vector memory | 78.33 | 3,339 |
+
+Different budgets and configurations, truncated A-Mem (31/99 sessions)
+and MemoryOS (95/99), and different retrieval definitions prevent reuse for
+Goal 2. Graphiti timed out on all four DMBM4 histories. No aggregate computed.

@@ -52,3 +52,68 @@ Test retrieval before the selector on BEAM. Compare a fixed-size pool of lines
 against a pool with a reserved share for distinct messages retrieved from whole
 message text. Keep the total candidate token cap constant. Report recall and
 complete coverage by history, lost messages, and budgets before retraining.
+
+## Fixed-cap retrieval experiment
+
+Run `python pack_message.py` to stage a private Kaggle CPU package using the
+existing dev indexes. After downloading message.json into out_message, run
+`python summarize.py`. The test compares the 14,000-token read cap (200 per
+line maximum) on the same 530 INT8 queries. The earlier 186 misses count
+concerns the **full**, uncapped Stage 1B candidate pool. The two baselines
+are different.
+
+Exchange up to 1,400 tokens of low-ranked duplicate chunks for chunks from
+previously unrepresented messages. Retain at least one chunk per original
+message. Compare BM25 over lines and BM25 over messages followed by selection
+of the highest matching line. Neither search has access to evidence labels.
+
+| Search | Complete of 474 | Cited messages present | Mean capped cost |
+|---|---:|---:|---:|
+| Unchanged | 272 | 907 | 13,988.9 |
+| Line | 287 | 941 | 13,973.2 |
+| Message | 286 | 947 | 13,973.2 |
+
+Line gains 3.16 points [1.68, 4.84] over unchanged. Message minus line is
+−0.21 points [−1.07, 0.64]. Use line search for the next test. Coverage cannot
+fall by construction at this stage. Removing a duplicate chunk may still
+remove the answer. Intervals resample 53 histories 10,000 times, seed 0.
+
+## Final packet check
+
+`pack_packets.py` stages the CPU follow-up. Run `packet_report.py` after
+downloading packets.json into out_packets. Compare base and line exchange,
+each with standard packing or one first-pass chunk per message followed by
+ordinary fill. The fast selector scores all candidates, including those
+outside the cap. Preserve those uncapped candidates and use the existing
+INT8 network without training. The exchange recalculates lexical features
+for new candidates against a wider pool. This is an offline test with no
+serving latency claim. Report gains, losses and rendered budget overruns
+before considering a reader test. No answer judgments are produced here.
+
+| Arm | Complete of 474 | Gained | Lost | Difference from base, 95% interval (points) |
+|---|---:|---:|---:|---:|
+| Base | 219 | 0 | 0 | — |
+| Line exchange | 221 | 6 | 4 | +0.42 [−0.85, +1.90] |
+| Diverse packing | 229 | 11 | 1 | +2.11 [+0.84, +3.38] |
+| Both | 232 | 16 | 3 | +2.74 [+1.05, +4.44] |
+
+All 2,120 rendered packets fit 1,500 tokens. Diverse packing is responsible
+for most of the gain. Message-level coverage can reward spreading chunks
+even if that discards the specific detail needed for an answer.
+
+## Paired reader test
+
+Compare the combined arm to base on all 530 dev questions, including questions
+without citations. This is an exploratory comparison selected using dev evidence.
+Keep P4-independent standard BEAM direct answers and Stage 2 dual rubric judges
+unchanged. The primary statistic is the mean paired score change over 530
+questions with a 95% interval resampling 53 histories, seed 0 and 10,000 draws.
+Require the lower bound above zero to claim a clear dev improvement.
+No holdout use or promotion based on this result alone.
+
+`pack_reader.py` stages the private worker in a temporary directory. The script
+uses the pinned Stage 2 data bundle and the v2 packet job as its only inputs.
+Rebuild each packet and verify its hash and both token counts before inference.
+Reuse the same standard reader's normal and deadline dev labels by question
+and packet hash. There are 579 unique missing inputs. Run `python paired.py`
+with the downloaded output under out_reader. Reject incomplete judgments.
