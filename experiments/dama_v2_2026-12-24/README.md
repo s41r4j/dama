@@ -235,3 +235,40 @@ versus 4/6 on BEAM. The two benchmarks did not meet the transfer criterion.
 Keep the ranker isolated. No reader test or production change. The
 largest limitation is answer overlap as a proxy for sufficient evidence.
 The M6 gain on generated data is insufficient to justify sentence deletion.
+
+### Context and semantic supervision ablation, 25 December
+
+Run `pack_span.py context` on dual T4. Keep the original answer anchors,
+history split, optimizer, 12 epochs and seed 13. Append eight features to
+the original 16 for token coverage relative to immediate neighbors,
+lexical context, pronouns and numeric cues. Both heads share frozen
+encodings. The second head adds training-only examples with no unique
+anchor, at least two answer terms outside the question and an answer
+MaxSim margin of at least 0.06. Weight those examples 0.3. These labels
+are uncertain and can include ambiguous matches. No answer features
+enter the ranker. The augmented arm has more optimizer steps per epoch.
+
+Run `pack_transfer.py context` on CPU and verify both checkpoints with
+`context_report.py`. Require the original ordered evaluation rows and
+unchanged baseline outcomes. Maintain the original two-benchmark gate
+before consideration for reader testing. Repeated dev comparisons are
+exploratory.
+
+The training run used 13,135 anchored examples plus 9,027 pseudo-labels
+for the augmented head. Encoding took 330 seconds and training took 25.
+Both checkpoints passed finite weight, shape and encoder checks.
+
+| Correct top-one sentence | MaxSim | Previous | Context | Augmented |
+|---|---:|---:|---:|---:|
+| Generated / 705 | 535 | 557 | 557 | 556 |
+| LongMemEval dev / 126 | 112 | 108 | 112 | 110 |
+| BEAM dev / 113 | 60 | 68 | 67 | 68 |
+
+History-clustered 95% intervals for context minus MaxSim in percentage
+points were [−3.23, 3.15] on LongMemEval and [−2.78, 15.38] on BEAM.
+For augmented they were [−5.60, 2.26] and [−1.74, 15.70]. Neither passes.
+Even an oracle choosing between MaxSim and the previous model gets 114
+and 74 right respectively. Adding both new choices raises that ceiling
+to 115 and 78. All four miss 11 and 35 respectively. Audit the shared
+misses for ambiguous labels and evidence spanning multiple sentences
+before further training. No reader run or promotion.

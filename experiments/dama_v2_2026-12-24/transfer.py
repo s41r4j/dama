@@ -1,5 +1,5 @@
 """Frozen within-cited-turn ranker evaluation. Never select benchmark answers for training."""
-import json
+import json,sys
 from pathlib import Path
 import torch
 from span_rank import Ranker,features,sentences
@@ -9,10 +9,13 @@ import beam
 
 inputs=Path("/kaggle/input")
 torch.set_num_threads(3)
-weights,=inputs.rglob("span.pt")
+labels=["context","augmented"] if "--context" in sys.argv else ["span"]
 enc=ColBERT("cpu",Path("B/colbert"))
-ranker=Ranker(weights,enc)
-out=[]
+rankers={}
+for label in labels:
+    weights,=inputs.rglob(label+".pt")
+    rankers[label]=Ranker(weights,enc)
+out={label:[] for label in labels}
 
 
 @torch.no_grad()
@@ -25,9 +28,10 @@ def measure(bench,hid,r,text,answer):
     if target is None:
         return
     y,strength=target
-    x=features(q,spans,enc.queries([q])[0],enc.docs(spans))
-    learned=ranker.net((torch.from_numpy(x)-ranker.mu)/ranker.sd).flatten()
-    out.append(dict(bench=bench,hid=hid,qid=r["qid"],strength=strength,n=len(spans),
+    x=next(iter(rankers.values())).features(q,spans,enc.queries([q])[0],enc.docs(spans))
+    for label,ranker in rankers.items():
+        learned=ranker.net((torch.from_numpy(x)-ranker.mu)/ranker.sd).flatten()
+        out[label].append(dict(bench=bench,hid=hid,qid=r["qid"],strength=strength,n=len(spans),
                     first=y==0,lexical=int(x[:,7].argmax())==y,maxsim=int(x[:,0].argmax())==y,
                     learned=int(learned.argmax())==y))
 
@@ -62,4 +66,6 @@ for split,start,stop in [("100K",2,20),("500K",0,35)]:
                         if tid in by:
                             measure("beam",r["hid"],r,by[tid],r["ideal"])
 assert len(found)==530
-Path("/kaggle/working/transfer.json").write_text(json.dumps(out))
+for label,rows_out in out.items():
+    filename="transfer" if label=="span" else label
+    (Path("/kaggle/working")/(filename+".json")).write_text(json.dumps(rows_out))

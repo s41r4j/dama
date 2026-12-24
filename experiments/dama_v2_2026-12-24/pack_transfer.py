@@ -1,4 +1,6 @@
-import base64,io,json,tempfile,zipfile
+import base64,io,json,tempfile,zipfile,sys
+assert sys.argv[1:] in ([],['context'])
+context=bool(sys.argv[1:])
 from pathlib import Path
 from stage_training import ROOT,FAST
 
@@ -23,11 +25,11 @@ shutil.copytree(work/'shared',work/'B/colbert',dirs_exist_ok=True)
 (work/'B/colbert/bert/model.safetensors').symlink_to(bundle.parent/'model.safetensors')
 with zipfile.ZipFile(io.BytesIO(base64.b64decode(%r))) as z:
     z.extractall(work)
-subprocess.run([sys.executable,'transfer.py'],cwd=work,env=dict(os.environ,OPENBLAS_NUM_THREADS='1'),check=True,timeout=1500)
-"""%base64.b64encode(buf.getvalue()))
-(dest/"kernel-metadata.json").write_text(json.dumps(dict(id="anonymousus3r/dama-v2-transfer",
-    title="DAMA V2 Transfer",code_file="worker.py",language="python",kernel_type="script",
+subprocess.run([sys.executable,'transfer.py']+%r,cwd=work,env=dict(os.environ,OPENBLAS_NUM_THREADS='1'),check=True,timeout=1500)
+"""%(base64.b64encode(buf.getvalue()),["--context"] if context else []))
+(dest/"kernel-metadata.json").write_text(json.dumps(dict(id="anonymousus3r/dama-v2-context-dev" if context else "anonymousus3r/dama-v2-transfer",
+    title="DAMA V2 Context Dev" if context else "DAMA V2 Transfer",code_file="worker.py",language="python",kernel_type="script",
     is_private=True,enable_gpu=False,enable_tpu=False,enable_internet=False,
     dataset_sources=["anonymousus3r/dama-stage1b-beam-inputs"],
-    kernel_sources=["anonymousus3r/dama-stage-2-reader","anonymousus3r/dama-v2-span"],competition_sources=[])))
+    kernel_sources=["anonymousus3r/dama-stage-2-reader","anonymousus3r/dama-v2-context" if context else "anonymousus3r/dama-v2-span"],competition_sources=[])))
 print(dest)
