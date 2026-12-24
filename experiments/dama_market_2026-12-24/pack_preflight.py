@@ -1,5 +1,6 @@
 import base64,io,json,tempfile,zipfile,sys
-dev = sys.argv[1:] == ["dev1"]
+engram = sys.argv[1:] == ["engram"]
+dev = engram or sys.argv[1:] == ["dev1"]
 trace = sys.argv[1:] == ["trace"]
 bounded = sys.argv[1:] == ["bounded"]
 amem_only = bounded or sys.argv[1:] == ["amem"]
@@ -25,6 +26,7 @@ with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
         data["turns"]=[{k:t[k] for k in ("session","date","dia","speaker","text")} for t in r["turns"]]
         z.writestr("dev.json",json.dumps(data))
         z.write(here/"dev_history.py","dev_history.py")
+        z.write(here/"engram_batch.py","engram_batch.py")
     if writer:
         z.write(here/"bounded_amem.py","bounded_amem.py")
         z.write(here/"long_probe.py","long_probe.py")
@@ -59,6 +61,9 @@ if writer:
         meta.update(id="s41r4j/dama-market-dev1",title="DAMA Market Dev1")
         script=dest/"worker.py"
         script.write_text("import os\nos.environ['DAMA_DEV1']='1'\n"+script.read_text().replace("timeout=3600","timeout=7200"))
+    if engram:
+        meta.update(id="s41r4j/dama-market-engram",title="DAMA Market Engram")
+        script.write_text("import os\nos.environ['DAMA_ENGRAM']='1'\n"+script.read_text())
     if long_probe:
         meta.update(id="s41r4j/dama-market-long",title="DAMA Market Long")
         script=dest/"worker.py"

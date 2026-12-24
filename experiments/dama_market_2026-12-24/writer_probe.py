@@ -117,7 +117,7 @@ def main():
         if DEV:
             procs={}
             try:
-                for name in ("mem0","lightmem"):
+                for name in (("engram",) if os.environ.get("DAMA_ENGRAM")=="1" else ("mem0","lightmem")):
                     procs[name]=subprocess.Popen([sys.executable,__file__,name],start_new_session=True,
                         env=dict(os.environ,CUDA_VISIBLE_DEVICES=""),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 end=time.monotonic()+4200

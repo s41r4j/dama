@@ -156,3 +156,28 @@ Adapter logs were suppressed for privacy, so internal optional updates cannot
 be independently verified. Do not extrapolate this single history to an
 accuracy claim. Next evaluate batching and reuse for histories with identical
 session inputs, while keeping each store isolated.
+
+### ENGRAM development capacity test, 25 December
+
+`reuse.py` found 218 distinct development histories and 10,405 distinct
+dated sessions even excluding session IDs. Of 107,151 turns, 94,412 are
+distinct by speaker and text, rising to 106,867 with the date included.
+Do not share stores. The potential reuse of undated router prompts
+across all histories is an upper bound only.
+
+`pack_preflight.py engram` uses the same 47-session development history
+as Mem0 and LightMem. The experimental ENGRAM reimplementation issues
+up to 16 independent requests concurrently per stage. Cache exact prompt
+strings only within this one history, then replay in original order
+through the existing aggregation code. Test parity with deterministic
+mock responses. Batching can change model outputs in real inference.
+
+The worker completed 47/47 sessions in 579.05 seconds of ingestion and
+returned 652 records and a nonempty 2,346-token raw packet. All 1,157
+prompts were unique. There was no cache saving on this history. Router
+schema failures numbered zero, but there were 19 length stops at the
+300-token limit and 18 empty or malformed responses. Overlap between
+these counts was not measured. The server reported unsupported Flash
+Attention 2 on both T4s but served requests. This is a capacity result
+only. Record finish reasons per request and test a larger extraction
+budget separately before committing to the benchmark configuration.
