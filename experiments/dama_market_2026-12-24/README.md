@@ -63,3 +63,52 @@ was subsequently overwritten by the Llama judge.
 Different budgets and configurations, truncated A-Mem (31/99 sessions)
 and MemoryOS (95/99), and different retrieval definitions prevent reuse for
 Goal 2. Graphiti timed out on all four DMBM4 histories. No aggregate computed.
+
+## Synthetic writer results
+
+The first dual T4 run finished all six processes and both sessions each.
+A-Mem, ENGRAM and MemoryOS returned the requested name. A-Mem had no length
+stops on three calls. MemoryOS used its short-term store with zero LLM
+calls, so the test does not establish that its long-term updater works.
+Mem0, LightMem and Graphiti did not return the fact.
+
+A second private probe (`pack_preflight.py trace`) ran only those three
+methods with default JSON handling, eager execution and isolated processes.
+Mem0 also retained original user and assistant roles for chat data. The
+separate synthetic trace verified that each writer emitted the name and
+each retrieved packet contained it. All eight calls finished normally.
+Use `python verify_probes.py` to check both downloads. The trace is only for
+the hard-coded synthetic example. Never record responses on private histories.
+
+These are compatibility probes with multiple changed settings. None of the
+six methods has a new held-out score. Before the full comparison, validate
+one consistent writer configuration on longer dev histories, including
+MemoryOS promotion, A-Mem length stops and Graphiti episode completion.
+MemRouter still needs verified weights and training split provenance. The
+full nine-way result remains open.
+
+### Longer shared check
+
+`python pack_preflight.py long` uses three synthetic sessions with 12 exchanges,
+one mention of the target fact in the first turn, default structured output
+settings and eager execution. All six methods used the same model and data.
+The per-method limit was 480 seconds. This is one diagnostic, not a ranking.
+
+| Method | Sessions completed | Writer calls | Outcome |
+|---|---:|---:|---|
+| ENGRAM | 3 | 47 | Retrieved fact |
+| Graphiti | 3 | 14 | Retrieved fact |
+| LightMem | 3 | 1 | Retrieved fact |
+| Mem0 | 3 | 3 | Retrieved fact |
+| MemoryOS | 3 | 6 | Missed fact. Ten short-term pairs and one mid-term session stored, zero mid-term pages retrieved |
+| A-Mem | Unknown | Unknown | Timed out after four memory evolution JSON errors |
+
+Treat MemoryOS as a completed miss. Do not score a timed-out A-Mem as a wrong answer.
+
+`python pack_preflight.py amem` repeated A-Mem alone on the same 12 exchanges
+with eager execution and compact xgrammar JSON. It timed out after two
+unterminated-string errors in memory evolution. Changing whitespace alone
+did not resolve the failure. Before another GPU run, inspect the evolution
+schema and response length constraints against the pinned upstream code.
+Do not silently drop evolution, score partial histories or substitute another
+method. The broader synthetic check is not a substitute for the 272-row run.

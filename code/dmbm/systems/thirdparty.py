@@ -46,6 +46,13 @@ def _speaker_lines(session):
     return [f"{t.speaker}: {t.text}" for t in session.turns]
 
 
+def mem0_messages(session):
+    """Preserve the roles of assistant chats. Keep names for two-person chats."""
+    if all(t.speaker in ("user","assistant") for t in session.turns):
+        return [{"role": t.speaker, "content": t.text} for t in session.turns]
+    return [{"role": "user", "content": line} for line in _speaker_lines(session)]
+
+
 class Mem0(System):
     """mem0ai (OSS): LLM fact extraction + ADD/UPDATE/DELETE per session; qdrant on disk; bge-small embedder on CPU."""
     name, needs_llm = "mem0", True
@@ -72,7 +79,7 @@ class Mem0(System):
         for si, s in enumerate(sessions):
             if self.out_of_time():
                 break
-            msgs = [{"role": "user", "content": l} for l in _speaker_lines(s)]
+            msgs = mem0_messages(s)
             if msgs:
                 m.add(msgs, user_id=tag, metadata={"session_date": s.date, "session": s.session_id})
             self.done = si + 1

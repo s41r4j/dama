@@ -13,7 +13,16 @@ BASE = "http://127.0.0.1:8011"
 METHODS = ("a_mem","engram","mem0","memoryos","lightmem","graphiti_zep")
 
 
+COMPACT_ONLY = os.environ.get("DAMA_AMEM_ONLY")=="1"
+LONG = os.environ.get("DAMA_LONG_PROBE")=="1"
+TRACE = os.environ.get("DAMA_SYNTHETIC_TRACE")=="1"
+
+
 def one(name):
+    if TRACE:
+        from trace_synthetic import trace
+        Path("calls.jsonl").unlink(missing_ok=True)
+        trace()
     from dmbm.schema import Turn,Session
     from dmbm.systems import base, thirdparty, graph_light, engram
     cls = dict(zip(METHODS,(thirdparty.AMem,engram.Engram,thirdparty.Mem0,thirdparty.MemoryOS,
@@ -23,6 +32,9 @@ def one(name):
                                   Turn("assistant","Does Pepper enjoy long hikes?","2")]),
         Session("s2","3 May 2023",[Turn("user","I take my dog on short walks in the park.","3"),
                                   Turn("assistant","Short walks are a good routine.","4")])]
+    if LONG:
+        from long_probe import sessions as make_sessions
+        sessions = make_sessions(Session,Turn)
     start = time.monotonic()
     instance = cls(llm_url=BASE+"/v1",workdir=str(Path.cwd()/name))
     try:
@@ -30,6 +42,12 @@ def one(name):
         packet = instance.context("demo","What is my dog's name?","4 May 2023")
         result = dict(done=instance.done, truncated=instance.truncated,usage=dict(base.USAGE),
                       found="pepper" in packet.casefold(),seconds=round(time.monotonic()-start,2))
+        if TRACE:
+            result["synthetic_packet"]=packet
+            calls=Path("calls.jsonl")
+            if calls.exists():
+                (OUT/(name+"_calls.jsonl")).write_bytes(calls.read_bytes())
+                calls.unlink()
         (OUT/(name+".json")).write_text(json.dumps(result))
     finally:
         instance.close("demo")
@@ -59,6 +77,8 @@ def main():
            "--port","8011","--dtype","half","--tensor-parallel-size","2","--max-model-len","16384",
            "--gpu-memory-utilization","0.90","--max-num-seqs","16","--seed","0",
            "--disable-custom-all-reduce","--structured-outputs-config",config]
+    if TRACE or LONG:
+        cmd=(cmd if COMPACT_ONLY else cmd[:-2])+["--enforce-eager"]
     server = subprocess.Popen(cmd,start_new_session=True,stdout=(OUT/"server.log").open("w"),stderr=subprocess.STDOUT)
     try:
         start=time.monotonic()
@@ -75,13 +95,18 @@ def main():
         else:
             raise TimeoutError("startup")
         statuses={}
-        for name in METHODS:
+        targets=("mem0","lightmem","graphiti_zep") if TRACE else METHODS
+        if LONG:
+            targets=("memoryos","engram","lightmem","mem0","graphiti_zep","a_mem")
+        if COMPACT_ONLY:
+            targets=("a_mem",)
+        for name in targets:
             if time.monotonic()-start>2250:
                 break
             p=subprocess.Popen([sys.executable,__file__,name],start_new_session=True,
                 env=dict(os.environ,CUDA_VISIBLE_DEVICES=""),stdout=(OUT/(name+".log")).open("w"),stderr=subprocess.STDOUT)
             try:
-                statuses[name]=p.wait(timeout=300)
+                statuses[name]=p.wait(timeout=480 if LONG else 300)
             except subprocess.TimeoutExpired:
                 statuses[name]="timeout"
             finally:

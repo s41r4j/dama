@@ -117,3 +117,15 @@ Rebuild each packet and verify its hash and both token counts before inference.
 Reuse the same standard reader's normal and deadline dev labels by question
 and packet hash. There are 579 unique missing inputs. Run `python paired.py`
 with the downloaded output under out_reader. Reject incomplete judgments.
+
+### Reader outcome
+
+All 579 new answers were nonempty, had both judgments and zero unparsed
+rubric items. The two arms matched all 530 IDs. Mean BEAM score was
+46.7158% for base versus 46.4376% for exchange plus diversity, a paired
+change of −0.2782 points [−2.4217, +1.9117]. 112 questions improved and
+111 regressed. Do not promote. On the 16 cases with newly complete message
+coverage the mean changed by −10.94 points, a small post-hoc group.
+A citation at message granularity is insufficient supervision for deciding
+which chunks to retain. Next prioritize span-level answer support and
+neighbor context on independent training histories. Never train on dev judgments.

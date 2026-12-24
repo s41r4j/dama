@@ -1,5 +1,8 @@
 import base64,io,json,tempfile,zipfile,sys
-writer = sys.argv[1:] == ["writer"]
+trace = sys.argv[1:] == ["trace"]
+amem_only = sys.argv[1:] == ["amem"]
+long_probe = amem_only or sys.argv[1:] == ["long"]
+writer = long_probe or trace or sys.argv[1:] == ["writer"]
 from pathlib import Path
 here=Path(__file__).resolve().parent
 src=here.parents[1]/"code"
@@ -12,7 +15,9 @@ with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
     z.writestr("dmbm/systems/__init__.py","")
     z.write(here/"preflight.py","preflight.py")
     if writer:
+        z.write(here/"long_probe.py","long_probe.py")
         z.write(here/"writer_probe.py","writer_probe.py")
+        z.write(here/"trace_synthetic.py","trace_synthetic.py")
 dest=Path(tempfile.mkdtemp(prefix="market-"))
 (dest/"worker.py").write_text("""import base64, io, tempfile, zipfile, subprocess, sys
 work=tempfile.mkdtemp()
@@ -38,6 +43,17 @@ if writer:
     path=dest/"kernel-metadata.json"
     meta=json.loads(path.read_text())
     meta.update(id="s41r4j/dama-market-writer",title="DAMA Market Writer",enable_gpu=True,machine_shape="NvidiaTeslaT4")
+    if long_probe:
+        meta.update(id="s41r4j/dama-market-long",title="DAMA Market Long")
+        script=dest/"worker.py"
+        script.write_text("import os\nos.environ['DAMA_LONG_PROBE']='1'\n"+script.read_text())
+    if amem_only:
+        meta.update(id="s41r4j/dama-market-amem",title="DAMA Market Amem")
+        script.write_text("import os\nos.environ['DAMA_AMEM_ONLY']='1'\n"+script.read_text())
+    if trace:
+        meta.update(id="s41r4j/dama-market-trace",title="DAMA Market Trace")
+        script=dest/"worker.py"
+        script.write_text("import os\nos.environ['DAMA_SYNTHETIC_TRACE']='1'\n"+script.read_text())
     path.write_text(json.dumps(meta))
 compile((dest/"worker.py").read_text(),"worker.py","exec")
 print(dest)
