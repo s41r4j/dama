@@ -26,3 +26,23 @@ def test_prompt_reuse_preserves_order_and_dates(monkeypatch):
     assert a.mem["h"][0]==b.mem["h"][0]
     assert b.stats["unique"]==4 and b.stats["asked"]==6 and b.stats["records"]==4
     assert not hasattr(b,"_responses")
+
+
+def test_extended_limits():
+    from engram_batch import ExtendedEngram,EPISODIC,SEMANTIC,PROCEDURAL
+    from types import SimpleNamespace
+    from collections import Counter
+    from threading import Lock
+    obj=ExtendedEngram.__new__(ExtendedEngram)
+    obj.lock=Lock()
+    obj.counts=Counter()
+    limits=[]
+    def create(**kw):
+        limits.append(kw["max_tokens"])
+        return SimpleNamespace(choices=[SimpleNamespace(finish_reason="length",message=SimpleNamespace(content="{"))])
+    obj.client=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    obj.llm_model="mock"
+    for t in (ROUTER,EPISODIC,SEMANTIC,PROCEDURAL):
+        assert obj.request(t.format(message="example",timestamp="today"))=={}
+    assert limits==[300,1024,1024,1024]
+    assert len(obj.counts)==4

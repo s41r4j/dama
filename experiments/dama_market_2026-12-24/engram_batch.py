@@ -4,10 +4,13 @@ from dmbm.systems.engram import Engram, ROUTER, EPISODIC, SEMANTIC, PROCEDURAL
 
 
 class BatchedEngram(Engram):
+    def request(self,prompt):
+        return super()._ask(prompt)
+
     def ingest(self, hid, sessions):
         cache = {}
         self.stats = dict(asked=0, unique=0, malformed=0, invalid_routes=0)
-        ask = super()._ask
+        ask = self.request
         def stage(prompts):
             prompts = list(dict.fromkeys(p for p in prompts if p not in cache))
             with ThreadPoolExecutor(max_workers=16) as pool:
@@ -38,3 +41,28 @@ class BatchedEngram(Engram):
     def _ask(self,prompt):
         self.stats["asked"]+=1
         return self._responses[prompt]
+
+
+class ExtendedEngram(BatchedEngram):
+    """Keep only aggregate finish and parsing counts, never response text."""
+    def ingest(self,hid,sessions):
+        from collections import Counter
+        from threading import Lock
+        self.lock=Lock()
+        self.counts=Counter()
+        super().ingest(hid,sessions)
+        self.stats["outcomes"]=dict(self.counts)
+
+    def request(self,prompt):
+        from dmbm.systems.engram import _json
+        kind=next(k for k,t in [("route",ROUTER),("episodic",EPISODIC),
+                                ("semantic",SEMANTIC),("procedural",PROCEDURAL)]
+                  if prompt.startswith(t.split("{")[0]))
+        response=self.client.chat.completions.create(model=self.llm_model,
+            messages=[{"role":"user","content":prompt}],max_tokens=300 if kind=="route" else 1024)
+        choice=response.choices[0]
+        value=_json(choice.message.content or "")
+        status="parsed" if isinstance(value,dict) and value else "empty_or_invalid"
+        with self.lock:
+            self.counts[f"{kind}/{choice.finish_reason}/{status}"]+=1
+        return value

@@ -1,5 +1,6 @@
 import base64,io,json,tempfile,zipfile,sys
-engram = sys.argv[1:] == ["engram"]
+extended = sys.argv[1:] == ["engram1024"]
+engram = extended or sys.argv[1:] == ["engram"]
 dev = engram or sys.argv[1:] == ["dev1"]
 trace = sys.argv[1:] == ["trace"]
 bounded = sys.argv[1:] == ["bounded"]
@@ -64,6 +65,9 @@ if writer:
     if engram:
         meta.update(id="s41r4j/dama-market-engram",title="DAMA Market Engram")
         script.write_text("import os\nos.environ['DAMA_ENGRAM']='1'\n"+script.read_text())
+    if extended:
+        meta.update(id="s41r4j/dama-market-engram1024",title="DAMA Market Engram1024")
+        script.write_text("import os\nos.environ['DAMA_EXTENDED']='1'\n"+script.read_text())
     if long_probe:
         meta.update(id="s41r4j/dama-market-long",title="DAMA Market Long")
         script=dest/"worker.py"

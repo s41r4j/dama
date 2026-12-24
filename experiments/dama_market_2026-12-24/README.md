@@ -181,3 +181,16 @@ these counts was not measured. The server reported unsupported Flash
 Attention 2 on both T4s but served requests. This is a capacity result
 only. Record finish reasons per request and test a larger extraction
 budget separately before committing to the benchmark configuration.
+
+### Extended extraction budget, 25 December
+
+`pack_preflight.py engram1024` keeps routing at 300 output tokens and
+allows 1,024 per extraction. On the same 487-turn dev history, all 47
+sessions completed. All 1,157 responses stopped normally and parsed as
+nonempty objects (487 routes, 315 semantic, 115 episodic, 240 procedural).
+There were zero invalid routes, zero length stops and zero malformed
+responses. Records increased from 652 to 670. Ingestion took 600.45
+seconds versus 579.05, and the raw packet grew from 2,346 to 2,402 tokens.
+Use this variant for subsequent development checks. Parsing does not
+establish factual correctness. One history cannot establish reliability
+across histories or answer accuracy. No holdout score.
