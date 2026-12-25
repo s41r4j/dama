@@ -194,3 +194,13 @@ seconds versus 579.05, and the raw packet grew from 2,346 to 2,402 tokens.
 Use this variant for subsequent development checks. Parsing does not
 establish factual correctness. One history cannot establish reliability
 across histories or answer accuracy. No holdout score.
+
+### Independent multi-session capacity check, 25 December
+
+`pack_preflight.py engram_multi` selects the lexicographically first
+answerable multi-session LongMemEval development ID, 0a995998. The same
+1,024 extraction and 300 routing limits completed 44 sessions and 484
+turns in 565.44 seconds. All 1,131 responses stopped normally and parsed
+(484 routes, 271 semantic, 118 episodic, 258 procedural). No invalid
+routes. The 647 records yielded a 3,434-token raw packet. Both dev
+histories still require budgeted reading and judging before scoring.

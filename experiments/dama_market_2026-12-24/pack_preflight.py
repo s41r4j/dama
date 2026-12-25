@@ -1,5 +1,6 @@
 import base64,io,json,tempfile,zipfile,sys
-extended = sys.argv[1:] == ["engram1024"]
+multi = sys.argv[1:] == ["engram_multi"]
+extended = multi or sys.argv[1:] == ["engram1024"]
 engram = extended or sys.argv[1:] == ["engram"]
 dev = engram or sys.argv[1:] == ["dev1"]
 trace = sys.argv[1:] == ["trace"]
@@ -21,8 +22,8 @@ with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
     if dev:
         rows=json.loads((here.parent/"dama_fast_2026-12-13/out_kaggle_stage2/lme_complete.json").read_text())
         assert len(rows)==218 and all(r["split"]=="dev" for r in rows)
-        r=min((r for r in rows if not r["abs"]),key=lambda r:r["qid"])
-        assert r["qid"]=="01493427"
+        r=min((r for r in rows if not r["abs"] and (not multi or r["type"]=="multi-session")),key=lambda r:r["qid"])
+        assert r["qid"]==("0a995998" if multi else "01493427")
         data={k:r[k] for k in ("qid","split","question","date")}
         data["turns"]=[{k:t[k] for k in ("session","date","dia","speaker","text")} for t in r["turns"]]
         z.writestr("dev.json",json.dumps(data))
@@ -68,6 +69,8 @@ if writer:
     if extended:
         meta.update(id="s41r4j/dama-market-engram1024",title="DAMA Market Engram1024")
         script.write_text("import os\nos.environ['DAMA_EXTENDED']='1'\n"+script.read_text())
+    if multi:
+        meta.update(id="s41r4j/dama-market-engram-multi",title="DAMA Market Engram Multi")
     if long_probe:
         meta.update(id="s41r4j/dama-market-long",title="DAMA Market Long")
         script=dest/"worker.py"
