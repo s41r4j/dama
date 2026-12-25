@@ -22,6 +22,12 @@ def train(arm):
     import torch
     import zlib
     original=t.F.loss_fn
+    if arm in ("sessions","within"):
+        from session_loss import session_loss
+        distill=t.F.distill_loss
+        def objective(logits,rows,device):
+            return distill(logits,rows,device)+.2*session_loss(logits,rows,arm=="within")
+        t.F.distill_loss=objective
     if arm=="support":
         def objective(logits,labels,mask,**kw):
             return original(logits,labels,mask,**kw)+0.2*support_loss(logits,labels,mask)
@@ -44,10 +50,10 @@ def train(arm):
         scores=t.predict(net,rows,data["line_means"],"cuda")
         assert len(scores)==len(rows)
         for r in rows:
-            results.append(dict(dataset=name,qid=r["qid"],hid=r["hid"],n=len(set(r["evidence"])),
+            results.append(dict(kind=r["kind"],cross=len({str(d).split(":")[0] for d in r["evidence"]})>1,dataset=name,qid=r["qid"],hid=r["hid"],n=len(set(r["evidence"])),
                                 complete=t.covered(r,scores[r["qid"]])))
     assert len(results)==1648+218
-    report.update(seed=13,margin_weight=0.2 if arm=="support" else 0,held_out=results)
+    report.update(session_weight=.2 if arm in ("sessions","within") else 0,seed=13,margin_weight=0.2 if arm=="support" else 0,held_out=results)
     (model/"validation.json").write_text(json.dumps(report))
 
 

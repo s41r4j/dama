@@ -302,3 +302,38 @@ as the two highest per turn. All eligible anchors were retained on 10/11
 versus 11/11 LongMemEval questions and 15/23 versus 15/23 BEAM questions.
 Reject this allocation rule. These counts exclude unanchored evidence,
 assume correct turn retrieval and do not measure answer accuracy.
+
+### Session-balanced training and event audit, 25 December
+
+Reused the private dama-v2-train caches via `pack_train.py` with the pinned
+support archive SHA and second argument `sessions`. Two dual-T4 workers
+trained one arm each for four epochs (210 seconds together). Both keep the
+control seed, teacher and architecture. Add a 0.2-weighted ranking loss on
+generated examples with positives in multiple sessions. Weight sessions
+equally and divide their weight among positives. Compare against all
+negatives or only negatives from the union of cited sessions. The session
+prefix was checked against every generated history. No change at inference.
+
+`session_report.py` verified both checkpoints and original evaluation IDs.
+The metric is complete evidence coverage at 1,500 tokens.
+
+| Set | Control | All negatives | Cited-session negatives |
+|---|---:|---:|---:|
+| Generated / 1,648 | 1,498 | 1,500 | 1,505 |
+| Generated temporal / 318 | 301 | 302 | 302 |
+| Generated cross-session / 42 | 29 | 30 | 30 |
+| LongMemEval answerable dev / 208 | 186 | 185 | 183 |
+| Multi-session dev / 18 | 15 | 15 | 14 |
+
+Dev changes in points with paired history bootstrap intervals were
+−0.48 [−2.89, 1.44] and −1.44 [−3.37, 0.00]. No promotion. This trains
+evidence selection, not an event chronology decoder.
+
+`event_audit.py` reconciles saved BEAM dev outputs from the existing
+selector, independent of the two new models. For 53 event-ordering
+questions the 14K capped pool contained 129 of 604 cited messages,
+with one question fully covered. The base 1,500-token packet contained
+20 and the diverse packet 23. Neither fully covered any question.
+These are separate snapshots. Uncapped candidates can also be scored.
+Citations are proxies and need not correspond one-to-one with events.
+Prioritize retrieving more distinct events before another selector run.
