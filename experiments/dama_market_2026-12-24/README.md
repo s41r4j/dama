@@ -211,3 +211,15 @@ The next ENGRAM dev probe records the largest ranked prefix fitting 1,500
 o200k_base tokens after grouping by speaker and numbering. This keeps native
 top-25 retrieval unchanged and excludes partial records. No new score yet.
 See [ENGRAM](https://arxiv.org/html/2511.12960v1) for the original method.
+
+### 27 December — ENGRAM paired dev reader
+
+`pack_preflight.py engram_read` stages both previously tested histories in
+one private dual-T4 run. The writer is rebuilt per history. Native top-25
+retrieval is recorded separately from the largest complete prefix fitting
+1,500 tokens. The latter goes to the P4 Qwen3.5-9B reader with the original
+date, thinking off, temperature zero and a 400-token cap. Check both child
+status and both per-question outputs. Packets and raw responses must stay
+private. No reference answers are sent to the reader. Parse with
+`dama_model.memory.parse_answer` before separate dual judging. This is a
+development integration probe and does not change the sealed roster.

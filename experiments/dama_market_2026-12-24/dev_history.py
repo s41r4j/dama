@@ -1,4 +1,4 @@
-"""First full dev-history adapter probe. No answers, citations or reader evaluation."""
+"""Private dev probes. Optional paired P4 reads have no gold labels or holdout data."""
 import os
 import json
 from itertools import groupby
@@ -7,9 +7,19 @@ import time
 
 
 def run(name, base_url, out):
+    if Path("pair.json").exists():
+        pair = json.loads(Path("pair.json").read_text())
+        assert name == "engram" and [x["qid"] for x in pair] == ["01493427", "0a995998"]
+        for data in pair:
+            probe(name, base_url, out, data)
+    else:
+        probe(name, base_url, out, json.loads(Path("dev.json").read_text()))
+
+
+def probe(name, base_url, out, data):
     from dmbm.schema import Session, Turn
     from dmbm.systems import base,thirdparty,graph_light
-    data=json.loads(Path("dev.json").read_text())
+    base.USAGE.clear()
     assert data["split"]=="dev"
     expected={"01493427":(47,487),"0a995998":(44,484)}[data["qid"]]
     sessions=[]
@@ -31,6 +41,23 @@ def run(name, base_url, out):
                     nonempty=bool(packet.strip() and packet!=base.NOT_FOUND),tokens=base.ntok(packet))
         if name=="engram":
             report.update(obj.stats)
-        (out/(name+".json")).write_text(json.dumps(report))
+        stem = name
+        if "messages" in data:
+            assert report["done"] == len(sessions) and not report["truncated"] and report["nonempty"]
+            assert not report["malformed"] and not report["invalid_routes"]
+            assert all(key.endswith("/stop/parsed") for key in report["outcomes"])
+            assert 0 < report["matched_records"] <= 25
+            assert 0 < base.ntok(obj.matched_packet) == report["matched_tokens"] <= 1500
+            messages = data["messages"]
+            assert messages[1]["content"].count("__PACKET__") == 1
+            messages[1]["content"] = messages[1]["content"].replace("__PACKET__", obj.matched_packet)
+            reply = obj.client.chat.completions.create(
+                model=obj.llm_model, messages=messages, temperature=0, max_tokens=data["max_new"],
+                extra_body={"chat_template_kwargs":{"enable_thinking":False}})
+            choice = reply.choices[0]
+            assert choice.finish_reason == "stop" and choice.message.content.strip()
+            report.update(qid=data["qid"], raw=choice.message.content, packet=obj.matched_packet)
+            stem += "_" + data["qid"]
+        (out/(stem+".json")).write_text(json.dumps(report))
     finally:
         obj.close(data["qid"])

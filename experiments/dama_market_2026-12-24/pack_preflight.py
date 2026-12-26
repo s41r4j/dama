@@ -1,6 +1,7 @@
 import base64,io,json,tempfile,zipfile,sys
+read_pair = sys.argv[1:] == ["engram_read"]
 multi = sys.argv[1:] == ["engram_multi"]
-extended = multi or sys.argv[1:] == ["engram1024"]
+extended = read_pair or multi or sys.argv[1:] == ["engram1024"]
 engram = extended or sys.argv[1:] == ["engram"]
 dev = engram or sys.argv[1:] == ["dev1"]
 trace = sys.argv[1:] == ["trace"]
@@ -27,6 +28,20 @@ with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
         data={k:r[k] for k in ("qid","split","question","date")}
         data["turns"]=[{k:t[k] for k in ("session","date","dia","speaker","text")} for t in r["turns"]]
         z.writestr("dev.json",json.dumps(data))
+        if read_pair:
+            sys.path.insert(0, str(src))
+            from dama_model.memory import DamaMemory, READER_MAX_NEW
+            model = DamaMemory(None, None)
+            pair = []
+            for qid in ("01493427", "0a995998"):
+                row, = [x for x in rows if x["qid"] == qid and not x["abs"]]
+                item = {k:row[k] for k in ("qid","split","question","date")}
+                item["turns"] = [{k:t[k] for k in ("session","date","dia","speaker","text")} for t in row["turns"]]
+                item["messages"] = model.messages(row["question"], "assistant", row["date"], {"text":"__PACKET__"})
+                item["max_new"] = READER_MAX_NEW["assistant"]
+                pair.append(item)
+            model.close()
+            z.writestr("pair.json", json.dumps(pair))
         z.write(here/"dev_history.py","dev_history.py")
         z.write(here/"engram_batch.py","engram_batch.py")
     if writer:
@@ -71,6 +86,8 @@ if writer:
         script.write_text("import os\nos.environ['DAMA_EXTENDED']='1'\n"+script.read_text())
     if multi:
         meta.update(id="s41r4j/dama-market-engram-multi",title="DAMA Market Engram Multi")
+    if read_pair:
+        meta.update(id="s41r4j/dama-market-engram-read",title="DAMA Market Engram Read")
     if long_probe:
         meta.update(id="s41r4j/dama-market-long",title="DAMA Market Long")
         script=dest/"worker.py"

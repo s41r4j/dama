@@ -16,6 +16,7 @@ class BatchedEngram(Engram):
             packet = super()._render(recs, keep[:count])
             tokens = base.ntok(packet)
             if tokens <= self.measure_budget:
+                self.matched_packet = packet
                 self.stats.update(native_records=len(keep), matched_records=count,
                                   matched_tokens=tokens, matched_limit=self.measure_budget)
                 break

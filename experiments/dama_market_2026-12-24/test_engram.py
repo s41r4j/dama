@@ -61,3 +61,4 @@ def test_matched_budget_uses_rank_before_speaker_grouping(monkeypatch):
     assert obj._render(recs, [0, 1, 2]) == Engram._render(recs, [0, 1, 2])
     assert obj.stats["matched_records"] == 2
     assert obj.stats["matched_tokens"] == obj.measure_budget
+    assert obj.matched_packet == Engram._render(recs, [0, 1])
