@@ -223,3 +223,19 @@ status and both per-question outputs. Packets and raw responses must stay
 private. No reference answers are sent to the reader. Parse with
 `dama_model.memory.parse_answer` before separate dual judging. This is a
 development integration probe and does not change the sealed roster.
+
+#### Development probe results
+
+Both histories completed all 91 sessions in total. Re-running
+`verify_engram_read.py` confirmed 1,433 tokens (15 records from a
+2,346-token native packet) and 1,447 tokens (10 records from 3,434).
+For 01493427 the parsed count matches the reference and exactly matches
+the answer both judges accepted in the saved deadline run. For 0a995998
+the reader declined to give a count despite a numeric reference. No
+identical answer was found in the checked dev caches for that item.
+
+These are manual diagnostics. Neither output has a fresh ENGRAM dual
+judgment. Batch the unmatched answer with future judge work. To localize
+the missing count, retain the full ranked records privately on the next
+writer run and compare coverage before and after prefix truncation.
+The current artifacts retain only the budgeted packet and native counts.
