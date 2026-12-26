@@ -380,3 +380,11 @@ Step 7 weights predate this fix. Mixed batches now use backbone scores only
 for rows missing turn metadata. The budget-loss arm stays excluded pending
 a review of duplicate evidence and greedy displacement. Do not compare
 new feature distributions using old weights as though they were retrained.
+
+### Step 7 CPU result, 26 December
+
+2,096 unique timed reads. On this host det_ctrl covered 680/981 at 90.9 ms
+p95, 67 fallbacks and zero late. res_base_gate covered 684/981 at 93.0 ms,
+154 fallbacks and one late. Both stayed within budget. The residual lost
+two LME packets and gained two LoCoMo and four BEAM. Keep det_ctrl as the
+development control. Defer retraining until residual overhead is bounded.
