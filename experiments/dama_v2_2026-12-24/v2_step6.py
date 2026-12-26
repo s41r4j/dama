@@ -40,7 +40,7 @@ def manifest():
     return jobs
 
 
-def verify():
+def verified_scores():
     expected = {j[-1] for j in manifest()}
     key, scores = load_scores()
     for b in ("lme", "beam", "locomo"):
@@ -52,6 +52,11 @@ def verify():
                 expected.remove(h)
                 scores[h] = r["score"]
     assert not expected, len(expected)
+    return key, scores
+
+
+def verify():
+    key, scores = verified_scores()
     for mode, pairs in PAIRS.items():
         report_file(inputs(mode), pairs, key, scores)
 

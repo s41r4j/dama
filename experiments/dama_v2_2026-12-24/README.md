@@ -401,3 +401,27 @@ BEAM. BEAM knowledge updates fell 3.8 pp in both comparisons, extraction
 fell 3.1 and 2.0 pp, temporal reasoning gained 2.6 and 4.5 pp. Exploratory
 slices only. Keep exchange opt-in. Audit displaced evidence on updates
 before further training. No holdout or promotion. GPU meter 0.902 h used.
+
+### Step 8 — Shorter packets with speaker and time coverage
+
+In each of Step 6's two overlapping dev comparisons, four of five BEAM
+knowledge-update and information-extraction losses had unchanged or higher
+cited-message hit counts. A citation can still point to the wrong chunk.
+Competing details are a hypothesis, not an established cause.
+
+Use `DamaMemory.load(fast_dir=..., advice_mode="adaptive", provenance_pack=True,
+witness_pack=True)` and `memory.packet(question, style="assistant")` for the
+candidate. No new weights or index required. After provenance packing it
+keeps the four best raw FastNet scores, nonnegative scores, and lines within
+log(4) of the fourth score. It also keeps the best match for each query term
+per speaker and, for temporal questions, the earliest and latest maximum
+overlap per speaker. This is lexical coverage, with no entailment guarantee.
+Removed lines are never refilled. Advice, broad lists/counts, degraded
+reads and two-person reads bypass reduction. Disabled by default.
+
+Private `pack_v2_cpu.py step8` compares adapt_gate and witness on 1,048
+pinned dev questions, 100 ms, 1,500 tokens. Use `v2_step8.py audit`,
+then `stage` for missing prompt fingerprints only, and `verify` after
+dual judging. Require shorter packets and inspect paired accuracy, fallbacks,
+late reads and the BEAM regressions before considering any rollout. A
+shorter input alone does not demonstrate better answers or faster decoding.

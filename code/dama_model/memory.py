@@ -337,7 +337,7 @@ class DamaMemory:
                  compact_ids: bool = False, stop_expired: bool = False,
                  provenance_pack: bool = False, provenance_gate: bool = True,
                  exchange_retrieval: bool = False, exchange_include_reply: bool = False,
-                 exchange_rrf_mode: str = "tail"):
+                 exchange_rrf_mode: str = "tail", witness_pack: bool = False):
         if advice_mode not in ADVICE_MODES:
             raise ValueError(f"advice_mode must be one of {ADVICE_MODES}")
         self.encode_docs, self.encode_query, self.selector = encode_docs, encode_query, selector
@@ -351,6 +351,7 @@ class DamaMemory:
         self.diverse_dates = diverse_dates
         self.compact_ids = compact_ids
         self.stop_expired = stop_expired
+        self.witness_pack = witness_pack
         self.provenance_pack = provenance_pack
         self.provenance_gate = provenance_gate
         self.exchange_retrieval = exchange_retrieval
@@ -763,6 +764,10 @@ class DamaMemory:
                 )
             else:
                 chosen_j = pack(s, x["cost"], self.budget)
+            if (self.witness_pack and style == "assistant" and not degraded
+                    and x.get("full") and p is not None):
+                from dama_model.witness import compact_witnesses
+                chosen_j = compact_witnesses(x["q"], chosen_j, p, x["idx"], src)
             picked.append(sorted(int(x["idx"][j]) for j in chosen_j))
         ms = {**ms, "pack": (time.perf_counter() - t4) * 1000 / max(1, len(rows))}
         return [{"ids": [src[i]["dia"] for i in chosen], "evidence_p": None if w is None else float(w),

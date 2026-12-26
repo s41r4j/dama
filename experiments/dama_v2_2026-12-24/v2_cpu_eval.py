@@ -134,6 +134,9 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
             ("exch_legacy", dict(advice_mode="adaptive", provenance_pack=True, provenance_gate=True, exchange_retrieval=True, exchange_rrf_mode="legacy")),
             ("exch_tail", dict(advice_mode="adaptive", provenance_pack=True, provenance_gate=True, exchange_retrieval=True, exchange_rrf_mode="tail")),
         ]
+    elif mode == "step8":
+        common = dict(advice_mode="adaptive", provenance_pack=True, provenance_gate=True)
+        arms = [("adapt_gate", common), ("witness", dict(common, witness_pack=True))]
     elif mode in ("step5", "step7"):
         from dama_model.fast import FastNet, FastSelector
         res_selectors = {}
