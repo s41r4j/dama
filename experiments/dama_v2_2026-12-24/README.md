@@ -388,3 +388,16 @@ p95, 67 fallbacks and zero late. res_base_gate covered 684/981 at 93.0 ms,
 154 fallbacks and one late. Both stayed within budget. The residual lost
 two LME packets and gained two LoCoMo and four BEAM. Keep det_ctrl as the
 development control. Defer retraining until residual overhead is bounded.
+
+### Step 6 paired reader, 26 December
+
+Verified exactly 240 new judgments and reproduced the report byte-for-byte.
+The two CPU runs share 1,048 dev questions and cached judgments. They are
+not independent replications. Calibration scored 65.16% vs 64.68% adaptive
+(+0.49 pp, clustered 95% CI −0.39 to +1.40). Step 5 scored 65.21% vs
+64.80% (+0.41 pp, −0.47 to +1.32). LongMemEval reached 82.57% in both.
+Step 5 gained 2.98 pp on LongMemEval, tied LoCoMo, and lost 0.42 pp on
+BEAM. BEAM knowledge updates fell 3.8 pp in both comparisons, extraction
+fell 3.1 and 2.0 pp, temporal reasoning gained 2.6 and 4.5 pp. Exploratory
+slices only. Keep exchange opt-in. Audit displaced evidence on updates
+before further training. No holdout or promotion. GPU meter 0.902 h used.
