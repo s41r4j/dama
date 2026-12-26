@@ -4,6 +4,23 @@ from dmbm.systems.engram import Engram, ROUTER, EPISODIC, SEMANTIC, PROCEDURAL
 
 
 class BatchedEngram(Engram):
+    def _render(self, recs, keep):
+        # Measure a matched-budget variant without changing native top-25 output.
+        from dmbm.systems import base
+        raw = super()._render(recs, keep)
+        if not hasattr(self, "measure_budget"):
+            return raw
+        if getattr(base._TT, "name", None) != "o200k_base":
+            raise RuntimeError("Matched budget requires o200k_base")
+        for count in range(len(keep), -1, -1):
+            packet = super()._render(recs, keep[:count])
+            tokens = base.ntok(packet)
+            if tokens <= self.measure_budget:
+                self.stats.update(native_records=len(keep), matched_records=count,
+                                  matched_tokens=tokens, matched_limit=self.measure_budget)
+                break
+        return raw
+
     def request(self,prompt):
         return super()._ask(prompt)
 

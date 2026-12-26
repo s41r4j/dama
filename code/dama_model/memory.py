@@ -334,7 +334,10 @@ class DamaMemory:
                  deadline_ms: float | None = None, adaptive_dense_k: bool = False,
                  parallel_queries: bool = False, render_reserve_ms: float = 0.0,
                  diverse_dates: bool = False, prune_turns: bool = False, unified_dense: bool = False,
-                 compact_ids: bool = False, stop_expired: bool = False):
+                 compact_ids: bool = False, stop_expired: bool = False,
+                 provenance_pack: bool = False, provenance_gate: bool = True,
+                 exchange_retrieval: bool = False, exchange_include_reply: bool = False,
+                 exchange_rrf_mode: str = "tail"):
         if advice_mode not in ADVICE_MODES:
             raise ValueError(f"advice_mode must be one of {ADVICE_MODES}")
         self.encode_docs, self.encode_query, self.selector = encode_docs, encode_query, selector
@@ -348,6 +351,11 @@ class DamaMemory:
         self.diverse_dates = diverse_dates
         self.compact_ids = compact_ids
         self.stop_expired = stop_expired
+        self.provenance_pack = provenance_pack
+        self.provenance_gate = provenance_gate
+        self.exchange_retrieval = exchange_retrieval
+        self.exchange_include_reply = exchange_include_reply
+        self.exchange_rrf_mode = exchange_rrf_mode
         self.prune_turns = prune_turns
         self.unified_dense = unified_dense
         self._deadline_pool = _DEADLINE_EXECUTOR
@@ -487,6 +495,9 @@ class DamaMemory:
                 )
                 if new_reader.n != len(keep_indexed_old):
                     raise ValueError("Sliced reader has an unexpected number of turns")
+                if self.exchange_retrieval:
+                    from dama_model.exchange import ExchangeIndex
+                    new_reader.exchange_index = ExchangeIndex.build(new_turns[:new_reader.n], new_reader.vectors)
                 if self._fast_store is not None:
                     new_fast_store = self._fast_store.slice_keep(keep_indexed_old)
                     if len(new_fast_store) != new_reader.n:
@@ -508,7 +519,9 @@ class DamaMemory:
             last_indexed, fast_store = {}, None
             r = HybridReader(self.encode_query, config=HybridConfig(
                 **POOL, neighbours=0, budget_tokens=self.budget, rerank_n=0, features="v2",
-                adaptive_dense_k=self.adaptive_dense_k))
+                adaptive_dense_k=self.adaptive_dense_k,
+                exchange_include_reply=self.exchange_include_reply,
+                exchange_rrf_mode=self.exchange_rrf_mode))
         new = self._turns[r.n:]
         if not new:
             return
@@ -546,6 +559,12 @@ class DamaMemory:
         try:
             r.add(texts, vecs, pair_texts=[pair_text(t) for t in new], ntok=[ntok(t) + 1 for t in texts],
                   prev=prev, speakers=[t["speaker"] for t in new])
+            if self.exchange_retrieval:
+                from dama_model.exchange import ExchangeIndex
+                if r.exchange_index is None:
+                    r.exchange_index = ExchangeIndex.build(self._turns[:r.n], r.vectors)
+                else:
+                    r.exchange_index.extend(new, vecs)
             if self.fast is not None:
                 if fast_store is None:
                     from dama_model.fast import FastStore
@@ -647,13 +666,31 @@ class DamaMemory:
         t2 = time.perf_counter()
         rows = []
         for k, (q, v) in enumerate(zip(qs, qv)):
-            idx, feats, _ = r.pool(q, np.asarray(v, dtype=np.float32))
+            # Keep fallback candidates local to this read even on shared indexes.
+            exch_meta = {}
+            idx, feats, _ = r.pool(q, np.asarray(v, dtype=np.float32), exchange_meta=exch_meta)
             o = np.argsort(idx, kind="stable")                       # date order: turns are stored in time order
             idx, feats = idx[o], feats[o]
             rrf = feats[:, 2].astype(float)
             cost = [int(r.ntok[i]) for i in idx.tolist()]
             cap = read_cap(rrf, cost, self.pool_cap, self.line_cap)
-            rows.append({"q": q, "idx": idx, "rrf": rrf, "cost": cost, "cap": cap, "feats": feats})
+            row = {"q": q, "idx": idx, "rrf": rrf, "cost": cost, "cap": cap, "feats": feats}
+            if exch_meta is not None and exch_meta.get("orig_idx") is not None:
+                o_orig = np.argsort(exch_meta["orig_idx"], kind="stable")
+                orig_idx = exch_meta["orig_idx"][o_orig]
+                row["_orig_idx"] = orig_idx
+                row["_orig_rrf"] = np.array([exch_meta["orig_rrf"][int(i)] for i in orig_idx.tolist()], dtype=float)
+                row["_orig_cost"] = [int(r.ntok[i]) for i in orig_idx.tolist()]
+                row["_exchange_signals"] = exch_meta.get("signals")
+                row["_exchange_stats"] = {
+                    "injected_new": exch_meta.get("injected_new", 0),
+                    "evicted_orig": exch_meta.get("evicted_orig", 0),
+                }
+            if self.fast is not None and getattr(getattr(self.fast, "net", None), "residual_dim", 0) > 0:
+                row["_turns"] = self._turns
+                row["_exchange_index"] = r.exchange_index
+                row["_budget"] = self.budget
+            rows.append(row)
             if include_items:
                 rows[-1]["items"] = (q, [strip_id(r.texts[i]) for i in idx[cap].tolist()])
             if cq is not None:
@@ -701,12 +738,29 @@ class DamaMemory:
         src = self._turns if turns is None else turns
         picked = []
         for x, p in zip(rows, probs):
+            # Deadline fallback preserves the original union, costs and RRF so timeouts stay isolated from exchange changes.
+            if degraded and p is None and "_orig_idx" in x:
+                fb_row = {"q": x["q"], "idx": x["_orig_idx"], "cost": x["_orig_cost"], "rrf": x["_orig_rrf"]}
+                s = fb_row["rrf"]
+                if self.advice_mode == "adaptive" and style == "assistant":
+                    from dama_model.adaptive import adaptive_scores
+                    s = adaptive_scores(fb_row["q"], s, fb_row, src, True)
+                chosen_j = (pack_diverse(s, fb_row["cost"], [src[int(i)]["date"] for i in fb_row["idx"]], self.budget)
+                            if self.diverse_dates else pack(s, fb_row["cost"], self.budget))
+                picked.append(sorted(int(fb_row["idx"][j]) for j in chosen_j))
+                continue
             s = x["rrf"] if p is None else (p if x.get("full") else full_scores(x["rrf"], x["cap"], p))
             if self.advice_mode == "adaptive" and style == "assistant":
                 from dama_model.adaptive import adaptive_scores
                 s = adaptive_scores(x["q"], s, x, src, degraded)
             if self.diverse_dates:
                 chosen_j = pack_diverse(s, x["cost"], [src[int(i)]["date"] for i in x["idx"]], self.budget)
+            elif (self.provenance_pack and not degraded and style == "assistant" and x.get("full")):
+                from dama_model.exchange import pack_provenance_gated
+                speakers = [src[int(i)]["speaker"] for i in x["idx"].tolist()]
+                chosen_j = pack_provenance_gated(
+                    x["q"], s, x["cost"], speakers, self.budget, length_gate=self.provenance_gate,
+                )
             else:
                 chosen_j = pack(s, x["cost"], self.budget)
             picked.append(sorted(int(x["idx"][j]) for j in chosen_j))

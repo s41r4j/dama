@@ -415,7 +415,8 @@ def maxsim(qv: np.ndarray, line_vecs) -> np.ndarray:
 class FastNet(nn.Module):
     """Listwise scorer over one pool: per line [features, MaxSim profile, line-mean x query-mean] -> transformer -> logit."""
 
-    def __init__(self, d=128, layers=2, heads=4, dim=DIM, dropout=0.1, pos=False, win_head=False):
+    def __init__(self, d=128, layers=2, heads=4, dim=DIM, dropout=0.1, pos=False, win_head=False,
+                 residual_dim: int = 0, residual_hidden: int = 48):
         super().__init__()
         self.pos = pos                                     # learned embeddings of the line's rank from the start and from the end of the pool
         if pos:
@@ -429,9 +430,18 @@ class FastNet(nn.Module):
         if self.has_win_head:
             self.win = nn.Linear(d, 1)
         self.register_buffer("mu", torch.zeros(N_FEATS)); self.register_buffer("sd", torch.ones(N_FEATS))
+        self.residual_dim = int(residual_dim or 0)
+        self.residual_hidden = int(residual_hidden or 48)
+        if self.residual_dim > 0:
+            last = nn.Linear(self.residual_hidden, 1)
+            nn.init.zeros_(last.weight)
+            nn.init.zeros_(last.bias)
+            self.res_mlp = nn.Sequential(nn.Linear(d + self.residual_dim, self.residual_hidden), nn.GELU(), last)
+            self.register_buffer("res_mu", torch.zeros(self.residual_dim))
+            self.register_buffer("res_sd", torch.ones(self.residual_dim))
 
-    def forward(self, feats, ms, inter, cap, cost, mask, return_win: bool = False):
-        """feats (B,N,13), ms (B,N,32), inter (B,N,dim), cap/cost (B,N), mask (B,N) True = real line."""
+    def encode_pool(self, feats, ms, inter, cap, cost, mask):
+        """Run the base FastNet transformer and return (hidden (B,N,d), base_logits (B,N))."""
         f = (feats - self.mu) / self.sd
         top = ms.sort(dim=-1, descending=True).values
         extra = torch.stack([ms.mean(-1), top[..., :4].mean(-1), cap.float(), torch.log1p(cost.float()) / 5], -1)
@@ -441,7 +451,18 @@ class FastNet(nn.Module):
             b = (mask.sum(1, keepdim=True) - 1 - a).clamp(min=0)
             x = x + self.pos_a(a.clamp(max=511)) + self.pos_b(b.clamp(max=511))
         x = self.enc(x, src_key_padding_mask=~mask)
-        logits = self.out(x).squeeze(-1)
+        return x, self.out(x).squeeze(-1)
+
+    def apply_residual(self, hidden, base_logits, res_feats):
+        rf = (res_feats - self.res_mu) / self.res_sd
+        delta = 1.5 * torch.tanh(self.res_mlp(torch.cat([hidden, rf], dim=-1)).squeeze(-1))
+        return base_logits + delta
+
+    def forward(self, feats, ms, inter, cap, cost, mask, return_win: bool = False, res_feats=None):
+        """feats (B,N,13), ms (B,N,32), inter (B,N,dim), cap/cost (B,N), mask (B,N) True = real line."""
+        x, logits = self.encode_pool(feats, ms, inter, cap, cost, mask)
+        if self.residual_dim > 0 and res_feats is not None:
+            logits = self.apply_residual(x, logits, res_feats)
         if not return_win:
             return logits
         if self.has_win_head:
@@ -724,8 +745,11 @@ class FastSelector:
             cdir = None
         win_head = bool(a.get("win_head", False))
         pool_factor = int(a["pool_factor"]) if a.get("pool_factor") is not None else None
+        residual_dim = int(info.get("residual_dim", a.get("residual_dim", 0)) or 0)
+        residual_hidden = int(info.get("residual_hidden", a.get("residual_hidden", 48)) or 48)
         net = FastNet(d=int(a.get("d", 128)), layers=int(a.get("layers", 2)), pos=bool(a.get("pos", False)),
-                      dim=int(a.get("dim", DIM)), win_head=win_head)
+                      dim=int(a.get("dim", DIM)), win_head=win_head,
+                      residual_dim=residual_dim, residual_hidden=residual_hidden)
         net.load_state_dict(torch.load(d / "fastnet.pt", map_location="cpu"))
         colbert = ColBERT(device, cdir, kind=a.get("kind") or None, pool_factor=pool_factor)
         if cdir is not None and strict_colbert and expected_sha and colbert.fingerprint() != expected_sha:
@@ -778,8 +802,29 @@ class FastSelector:
             want_win = with_window and self.net.has_win_head
             if cutoff is not None and time.perf_counter() >= cutoff:
                 raise FutureTimeout()
-            res = self.net(Fe, S, I, C, K, M, return_win=want_win)
-            lg_t, w_t = res if want_win else (res, None)
+            if getattr(self.net, "residual_dim", 0) > 0 and all("_turns" in rows[k] for k in live):
+                from dama_model.exchange import compute_residual_features
+                hidden, base_lg = self.net.encode_pool(Fe, S, I, C, K, M)
+                base_np = base_lg.float().cpu().numpy()
+                rf_mat = np.zeros((len(live), Fe.shape[1], self.net.residual_dim), dtype=np.float32)
+                for j, k in enumerate(live):
+                    r_row = rows[k]
+                    n_c = len(r_row["idx"])
+                    rf_mat[j, :n_c] = compute_residual_features(
+                        r_row["q"], r_row["idx"], r_row["feats"], r_row["cost"], base_np[j, :n_c],
+                        r_row["_turns"], exchange_index=r_row.get("_exchange_index"),
+                        signals=r_row.get("_exchange_signals"), budget=int(r_row.get("_budget", 1500)),
+                    )
+                lg_t = self.net.apply_residual(hidden, base_lg, torch.from_numpy(rf_mat).to(self.device))
+                w_t = None
+                if want_win and self.net.has_win_head:
+                    has_any = M.any(1)
+                    pooled = torch.where(has_any[:, None], hidden.masked_fill(~M[..., None], -1e4).max(1).values,
+                                         torch.zeros_like(hidden[:, 0]))
+                    w_t = self.net.win(pooled).squeeze(-1)
+            else:
+                res = self.net(Fe, S, I, C, K, M, return_win=want_win)
+                lg_t, w_t = res if want_win else (res, None)
             lg = lg_t.float().cpu().numpy()
             for j, k in enumerate(live):
                 out[k] = lg[j, :len(batch[k]["idx"])]

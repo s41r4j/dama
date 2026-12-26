@@ -24,6 +24,8 @@ def run(name, base_url, out):
     try:
         obj.ingest(data["qid"],sessions)
         elapsed=time.monotonic()-started
+        if name == "engram":
+            obj.measure_budget = 1500
         packet=obj.context(data["qid"],data["question"],data["date"])
         report=dict(done=obj.done,truncated=obj.truncated,seconds=elapsed,usage=dict(base.USAGE),
                     nonempty=bool(packet.strip() and packet!=base.NOT_FOUND),tokens=base.ntok(packet))

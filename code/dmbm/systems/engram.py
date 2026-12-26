@@ -154,6 +154,10 @@ class Engram(System):
             if recs[i][3] not in seen:
                 seen.add(recs[i][3]); keep.append(i)
         keep = keep[:self.K_FINAL]
+        return self._render(recs, keep)
+
+    @staticmethod
+    def _render(recs, keep):
         by_spk = {}
         for i in keep:                                # two banks, one per speaker, as in the paper's answer template
             by_spk.setdefault(recs[i][1], []).append(i)

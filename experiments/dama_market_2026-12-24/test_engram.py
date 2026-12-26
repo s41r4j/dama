@@ -46,3 +46,18 @@ def test_extended_limits():
         assert obj.request(t.format(message="example",timestamp="today"))=={}
     assert limits==[300,1024,1024,1024]
     assert len(obj.counts)==4
+
+
+def test_matched_budget_uses_rank_before_speaker_grouping(monkeypatch):
+    from dmbm.systems import base
+    from types import SimpleNamespace
+    monkeypatch.setattr(base, "_TT", SimpleNamespace(name="o200k_base"))
+    monkeypatch.setattr(base, "ntok", len)
+    obj = BatchedEngram.__new__(BatchedEngram)
+    obj.stats = {}
+    recs = [("semantic", speaker, "May", text) for speaker, text in
+            [("user", "one"), ("assistant", "two"), ("user", "x")]]
+    obj.measure_budget = len(Engram._render(recs, [0, 1]))
+    assert obj._render(recs, [0, 1, 2]) == Engram._render(recs, [0, 1, 2])
+    assert obj.stats["matched_records"] == 2
+    assert obj.stats["matched_tokens"] == obj.measure_budget

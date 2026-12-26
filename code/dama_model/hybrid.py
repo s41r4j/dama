@@ -141,6 +141,8 @@ class HybridConfig:
     sel_pool_cap: int = 14000        # selector stage only (dama_model.contract): tokens of pool lines the selector reads
     sel_line_cap: int = 200          # ... a long line counting at most this much
     adaptive_dense_k: bool = False
+    exchange_include_reply: bool = False
+    exchange_rrf_mode: str = "tail"
 
 
 class HybridReader:
@@ -164,6 +166,7 @@ class HybridReader:
         self.loglen = array("f")
         self.has_time = array("f")
         self.ms_per_pair: float | None = None
+        self.exchange_index = None
 
     # ------------------------------------------------------------------ write
     def add(self, texts, vecs, *, pair_texts=None, ntok=None, prev=None, speakers=None, sel_texts=None):
@@ -241,7 +244,7 @@ class HybridReader:
         return self._vec[:self.n] if self._vec is not None else np.zeros((0, 1), dtype=np.float32)
 
     # ------------------------------------------------------------------ read
-    def pool(self, query: str, qvec: np.ndarray, cfg: HybridConfig | None = None):
+    def pool(self, query: str, qvec: np.ndarray, cfg: HybridConfig | None = None, *, exchange_meta=None):
         """Union pool and its features. Returns (indices, features (n, 5), timings ms)."""
         c = cfg or self.cfg
         T, t = {}, time.perf_counter()
@@ -252,16 +255,31 @@ class HybridReader:
         ent = self.sparse.entity_overlap(query)
         T["entity"] = (time.perf_counter() - t) * 1000; t = time.perf_counter()
         dk = min(1024, max(c.dense_k, int(12 * math.sqrt(self.n)))) if c.adaptive_dense_k else c.dense_k
-        lists = [_top(dense, dk), _top(bm, c.bm25_k, positive=True), _top(ent, c.entity_k, positive=True, tie=dense)]
-        rrf = {}
-        for lst in lists:
-            for r, i in enumerate(lst.tolist()):
-                rrf[i] = rrf.get(i, 0.0) + 1.0 / (c.rrf_k + r + 1)
-        idx = np.fromiter(rrf.keys(), dtype=np.int64, count=len(rrf))
+        dense_top = _top(dense, dk)
+        bm_top = _top(bm, c.bm25_k, positive=True)
+        ent_top = _top(ent, c.entity_k, positive=True, tie=dense)
+        if exchange_meta is not None:
+            exchange_meta.clear()
+        if self.exchange_index is not None and self.exchange_index.has_roles:
+            idx, rrf, meta = self.exchange_index.select_pool(
+                query, qvec, dense, bm, dense_top, bm_top, ent_top,
+                rrf_k=c.rrf_k, include_reply=c.exchange_include_reply,
+                rrf_mode=c.exchange_rrf_mode,
+            )
+            if exchange_meta is not None:
+                exchange_meta.update(meta)
+            rrf_vals = np.fromiter((rrf[int(i)] for i in idx.tolist()), dtype=np.float64, count=len(idx))
+        else:
+            rrf = {}
+            for lst in (dense_top, bm_top, ent_top):
+                for r, i in enumerate(lst.tolist()):
+                    rrf[i] = rrf.get(i, 0.0) + 1.0 / (c.rrf_k + r + 1)
+            idx = np.fromiter(rrf.keys(), dtype=np.int64, count=len(rrf))
+            rrf_vals = np.fromiter(rrf.values(), dtype=np.float64, count=len(idx))
         if not len(idx):
             return idx, np.zeros((0, len(FEATURES)), dtype=np.float32), T
         b = bm[idx]; lo, hi = float(b.min()), float(b.max())
-        cols = [dense[idx], (b - lo) / (hi - lo) if hi > lo else np.zeros(len(idx)), np.fromiter(rrf.values(), dtype=np.float64),
+        cols = [dense[idx], (b - lo) / (hi - lo) if hi > lo else np.zeros(len(idx)), rrf_vals,
                 ent[idx], np.frombuffer(self.loglen, dtype=np.float32)[idx]]
         if c.features == "v2":
             cols += self._v2_features(query, idx, dense, b)

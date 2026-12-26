@@ -337,3 +337,37 @@ with one question fully covered. The base 1,500-token packet contained
 These are separate snapshots. Uncapped candidates can also be scored.
 Citations are proxies and need not correspond one-to-one with events.
 Prioritize retrieving more distinct events before another selector run.
+
+## 25–26 December — Exchange retrieval and residual selector
+
+Development only. Steps 1–3 compared provenance packing and exchange retrieval.
+On the first host, adaptive plus provenance scored 82.57% vs 79.59%
+LongMemEval and 46.29% vs 46.84% BEAM with the paired reader. Hence
+the length gate. Step 4 also lowered injected candidates' reciprocal rank.
+The combined arm covered 682/981 vs 656 for adaptive, at 88.4 ms p95.
+
+Step 5 used a separate host, same 1,048 questions and two frozen-backbone
+residual checkpoints. Results in order of complete evidence, p95 ms,
+fallbacks and late reads follow.
+
+|Arm|Complete /981|p95 ms|Fallback|Late|
+|---|---:|---:|---:|---:|
+|adapt|656|86.3|11|0|
+|det_ctrl|679|88.9|29|1|
+|res_base_gate|685|96.2|148|16|
+|res_budget_gate|680|96.6|162|12|
+|res_budget_pure|674|96.7|156|15|
+
+No token overruns. The base residual gained six BEAM and two LoCoMo
+packets and lost two LongMemEval packets vs det_ctrl. No teacher scores
+covered the 36,299 injected M6 candidates. No promotion.
+
+Step 6 uses 240 fresh reader prompts across the two control comparisons.
+Run v2_step6.py without arguments after downloading out_step6_reader.
+Step 7 repeats det_ctrl and res_base_gate with linear speaker reductions
+and request-local fallback metadata. Compare on the same host. No retraining.
+The 24 features matched exactly across 18 synthetic fixtures.
+
+Method rationale follows the distinction between retrieval and reading in
+[LongMemEval](https://arxiv.org/abs/2410.10813). Coverage alone cannot
+establish an answer improvement.

@@ -204,3 +204,10 @@ turns in 565.44 seconds. All 1,131 responses stopped normally and parsed
 (484 routes, 271 semantic, 118 episodic, 258 procedural). No invalid
 routes. The 647 records yielded a 3,434-token raw packet. Both dev
 histories still require budgeted reading and judging before scoring.
+
+## 26 December — Budget diagnostic
+
+The next ENGRAM dev probe records the largest ranked prefix fitting 1,500
+o200k_base tokens after grouping by speaker and numbering. This keeps native
+top-25 retrieval unchanged and excludes partial records. No new score yet.
+See [ENGRAM](https://arxiv.org/html/2511.12960v1) for the original method.

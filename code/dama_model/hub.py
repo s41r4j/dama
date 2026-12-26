@@ -509,10 +509,15 @@ class DamaHub:
             return
         r = HybridReader(m.encode_query, config=HybridConfig(
             **POOL, neighbours=0, budget_tokens=m.budget, rerank_n=0, features="v2",
-            adaptive_dense_k=m.adaptive_dense_k))
+            adaptive_dense_k=m.adaptive_dense_k,
+            exchange_include_reply=getattr(m, "exchange_include_reply", False),
+            exchange_rrf_mode=getattr(m, "exchange_rrf_mode", "tail")))
         texts = [render(t) for t in turns]
         r.add(texts, vecs, pair_texts=[pair_text(t) for t in turns], ntok=[ntok(x) + 1 for x in texts],
               prev=prev_index(turns), speakers=[t["speaker"] for t in turns])
+        if getattr(m, "exchange_retrieval", False):
+            from dama_model.exchange import ExchangeIndex
+            r.exchange_index = ExchangeIndex.build(turns, vecs)
         m._reader, m._fast_store = r, fast_store
         m._last_indexed = {t.get("session") or t["dia"].split(":")[0]: t["i"] for t in turns}
 
