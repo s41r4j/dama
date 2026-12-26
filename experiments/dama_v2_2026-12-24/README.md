@@ -442,3 +442,21 @@ discarding reductions above 25% would save only 19,895 tokens and still
 lose six complete cases. A size cap alone is insufficient. Test whether
 reader accuracy moves with citation coverage before further pruning.
 The paired reader requires 325 new prompts (232 BEAM, 93 LME).
+
+#### Step 8 paired reader decision, 27 December
+
+Verified 325 uncached prompts plus exact cache matches across the 1,048
+development questions. Witness scored 65.20% against 65.33% for adapt_gate
+(−0.13 percentage points, paired 95% interval [−1.004, +0.690]). LME fell
+1.15 points, BEAM rose 0.21 and LoCoMo was unchanged. This does not
+establish either superiority or equivalent accuracy.
+
+On the seven LME questions losing complete coverage with both selectors
+finishing, there were three losses and no wins (−3.0 summed score).
+The other 204 normally scored LME pairs contributed +0.5 and seven
+fallback pairs tied. The 13 BEAM coverage losses had two wins and two
+losses with zero net change. These post hoc slices are diagnostic only.
+Keep witness off by default. Prioritize preserving distinct supporting
+events and corrections before pruning. Evaluate that policy on saved
+development cases before allocating another GPU run. Never use annotation
+coverage or benchmark identity to route live requests.

@@ -86,6 +86,16 @@ def run(action):
                     scores[h] = row["score"]
         assert not missing, len(missing)
         report_file(inputs("step8"), [ARMS], key, scores)
+        by_id = {(r["bench"], r["qid"], r["arm"]): r for r in data["rows"]}
+        groups = {}
+        for b, q in questions:
+            x, y = (by_id[b, q, arm] for arm in ARMS)
+            group = "fallback" if x["degraded"] or y["degraded"] else (
+                "lost_complete" if x["evidence_all"] and not y["evidence_all"] else "other_scored")
+            groups.setdefault((b, group), []).append(scores[key(b, y)] - scores[key(b, x)])
+        for (bench, group), deltas in sorted(groups.items()):
+            print(bench, group, len(deltas), "wins", sum(d > 0 for d in deltas),
+                  "losses", sum(d < 0 for d in deltas), "net credit", round(sum(deltas), 4))
 
 
 if __name__ == "__main__":
