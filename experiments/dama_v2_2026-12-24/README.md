@@ -371,3 +371,12 @@ The 24 features matched exactly across 18 synthetic fixtures.
 Method rationale follows the distinction between retrieval and reading in
 [LongMemEval](https://arxiv.org/abs/2410.10813). Coverage alone cannot
 establish an answer improvement.
+
+### Post-submission review
+
+Neon identified a training mismatch for partial messages. Future training
+uses the full history for message length and relative position. Step 5 and
+Step 7 weights predate this fix. Mixed batches now use backbone scores only
+for rows missing turn metadata. The budget-loss arm stays excluded pending
+a review of duplicate evidence and greedy displacement. Do not compare
+new feature distributions using old weights as though they were retrained.

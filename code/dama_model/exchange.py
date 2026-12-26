@@ -454,6 +454,18 @@ class ExchangeIndex:
         return idx, rrf, meta
 
 
+def message_geometry(turns):
+    """Full message lengths and within-message offsets for cached training histories."""
+    groups = {}
+    for i, turn in enumerate(turns):
+        groups.setdefault(message_key(turn), []).append(i)
+    geometry = np.empty((len(turns), 2), dtype=np.float32)
+    for group in groups.values():
+        for k, i in enumerate(group):
+            geometry[i] = len(group), k / max(1, len(group) - 1)
+    return geometry
+
+
 def compute_residual_features(
     question: str,
     idx: np.ndarray,
@@ -463,6 +475,7 @@ def compute_residual_features(
     turns,
     *,
     exchange_index: ExchangeIndex | None = None,
+    geometry: np.ndarray | None = None,
     signals: dict | None = None,
     budget: int = 1500,
 ) -> np.ndarray:
@@ -514,6 +527,8 @@ def compute_residual_features(
                 out[pos, 7] = i / max(1, len(grp) - 1)
             out[pos, 8] = total
             out[pos, 9] = peak - scores[pos]
+    if geometry is not None:
+        out[:, 6:8] = geometry[idx_list]
     out[:, 6] = np.log1p(out[:, 6].astype(np.float64))
     out[:, 8] = np.log1p(out[:, 8].astype(np.float64)) / 6.0
 

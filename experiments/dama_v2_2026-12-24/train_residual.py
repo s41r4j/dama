@@ -217,6 +217,8 @@ def precompute():
     cov_stats = {"m1_orig": [0, 0], "m6_orig": [0, 0], "m6_inj": [0, 0]}
 
     def pack_dataset(set_name: str, raw_rows: list[dict], line_means: dict, turns_lookup: dict):
+        from dama_model.exchange import message_geometry
+        geometry = {}
         items = []
         for s in range(0, len(raw_rows), 64):
             part = raw_rows[s:s + 64]
@@ -229,6 +231,8 @@ def precompute():
                 n = len(r["idx"])
                 h_key = r["qid"] if set_name == "lme_dev" else r["hid"]
                 turns = turns_lookup[h_key]
+                if h_key not in geometry:
+                    geometry[h_key] = message_geometry(turns)
                 sig_map = None
                 if "sig" in r:
                     sig_arr = np.asarray(r["sig"], dtype=np.float32)
@@ -236,6 +240,7 @@ def precompute():
                 rf = compute_residual_features(
                     r["question"], r["idx"], np.asarray(r["feats"], dtype=np.float32),
                     r["cost"], base_np[b, :n], turns, signals=sig_map, budget=1500,
+                    geometry=geometry[h_key],
                 )
                 assert rf.shape == (n, RESIDUAL_DIM) and np.isfinite(rf).all()
                 # Teacher targets (NaN = masked, never manufactured negative)

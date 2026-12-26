@@ -260,3 +260,16 @@ def test_residual_context_matches_exhaustive_speaker_search():
                                    [100] * 6, logits, turns)
     np.testing.assert_array_equal(rf[:, 18], [-2, -2, 0, 0, 0, -5])
     np.testing.assert_array_equal(rf[:, 17], [-1, 0, -1, -2, -2, -5])
+
+
+def test_cached_training_geometry_matches_partial_message_at_inference():
+    from dama_model.exchange import message_geometry
+
+    turns = [dict(session="s", dia=f"42:{i}", mid="42", speaker="user", text="part")
+             for i in range(3)]
+    index = ExchangeIndex.build(turns, np.eye(3, dtype=np.float32))
+    args = ("When?", np.array([1]), np.zeros((1, 14)), [20], np.array([1.]), turns)
+    cached = compute_residual_features(*args, geometry=message_geometry(turns))
+    live = compute_residual_features(*args, exchange_index=index)
+    np.testing.assert_array_equal(cached, live)
+    np.testing.assert_allclose(cached[0, 6:8], [np.log1p(3), 0.5])

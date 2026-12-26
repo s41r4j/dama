@@ -802,13 +802,17 @@ class FastSelector:
             want_win = with_window and self.net.has_win_head
             if cutoff is not None and time.perf_counter() >= cutoff:
                 raise FutureTimeout()
-            if getattr(self.net, "residual_dim", 0) > 0 and all("_turns" in rows[k] for k in live):
+            if getattr(self.net, "residual_dim", 0) > 0 and any("_turns" in rows[k] for k in live):
                 from dama_model.exchange import compute_residual_features
                 hidden, base_lg = self.net.encode_pool(Fe, S, I, C, K, M)
                 base_np = base_lg.float().cpu().numpy()
                 rf_mat = np.zeros((len(live), Fe.shape[1], self.net.residual_dim), dtype=np.float32)
+                missing = []
                 for j, k in enumerate(live):
                     r_row = rows[k]
+                    if "_turns" not in r_row:
+                        missing.append(j)
+                        continue
                     n_c = len(r_row["idx"])
                     rf_mat[j, :n_c] = compute_residual_features(
                         r_row["q"], r_row["idx"], r_row["feats"], r_row["cost"], base_np[j, :n_c],
@@ -816,6 +820,8 @@ class FastSelector:
                         signals=r_row.get("_exchange_signals"), budget=int(r_row.get("_budget", 1500)),
                     )
                 lg_t = self.net.apply_residual(hidden, base_lg, torch.from_numpy(rf_mat).to(self.device))
+                if missing:
+                    lg_t[missing] = base_lg[missing]
                 w_t = None
                 if want_win and self.net.has_win_head:
                     has_any = M.any(1)
