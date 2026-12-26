@@ -425,3 +425,20 @@ then `stage` for missing prompt fingerprints only, and `verify` after
 dual judging. Require shorter packets and inspect paired accuracy, fallbacks,
 late reads and the BEAM regressions before considering any rollout. A
 shorter input alone does not demonstrate better answers or faster decoding.
+
+#### Step 8 CPU result, 27 December
+
+All 2,096 reads completed within 100 ms and 1,500 tokens. Total rendered
+tokens fell from 1,515,429 to 1,360,891 (10.2%). P95 latency was 84.09 ms
+for adapt_gate and 84.63 ms for witness. Complete cited evidence fell from
+664 to 645 of 981 annotated questions. Of 1,029 pairs with neither arm
+degraded, 319 changed and 20 lost complete coverage (13 BEAM, 7 LME).
+Six of those BEAM losses involved contradiction resolution and three
+knowledge updates. The 19 pairs with at least one fallback gained one
+complete case. Two-person packets stayed unchanged.
+
+Keep witness experimental. In a retrospective check on nondegraded pairs,
+discarding reductions above 25% would save only 19,895 tokens and still
+lose six complete cases. A size cap alone is insufficient. Test whether
+reader accuracy moves with citation coverage before further pruning.
+The paired reader requires 325 new prompts (232 BEAM, 93 LME).

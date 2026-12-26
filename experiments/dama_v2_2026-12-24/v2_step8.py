@@ -44,6 +44,16 @@ def audit(data, questions, key, scores):
                   "fallback", sum(r["degraded"] for r in rows), "late", sum(r["ms"] > 100 for r in rows))
         clean = [p for p in pairs if not any(r["degraded"] for r in p.values())]
         print(b, "both scored", len(clean), "changed", sum(p[ARMS[0]]["sha"] != p[ARMS[1]]["sha"] for p in clean))
+    for degraded in (False, True):
+        group = [(p[ARMS[0]], p[ARMS[1]]) for p in paired.values()
+                 if any(r["degraded"] for r in p.values()) == degraded]
+        if not degraded:
+            assert all(set(y["ids"]) <= set(x["ids"]) for x, y in group)
+        losses = [(x, y) for x, y in group if x["evidence_all"] and not y["evidence_all"]]
+        gains = sum(bool(y["evidence_all"] and not x["evidence_all"]) for x, y in group)
+        print("any fallback" if degraded else "both scored", len(group),
+              "tokens saved", sum(x["rendered_tokens"] - y["rendered_tokens"] for x, y in group),
+              "complete losses", len(losses), "gains", gains)
     print("uncached prompts", len(pending))
     return pending
 
