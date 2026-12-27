@@ -11,12 +11,14 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "provenance"
-assert mode in ("provenance", "exchange", "calib", "step5", "step7", "step8", "step9", "linkaudit"), f"Unknown CPU mode {mode!r}"
+assert mode in ("provenance", "exchange", "calib", "step5", "step7", "step8", "step9", "linkaudit", "step10"), f"Unknown CPU mode {mode!r}"
 
 buf = io.BytesIO()
 with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
     for f in (ROOT / "code/dama_model").glob("*.py"):
         z.write(f, f"code/dama_model/{f.name}")
+    if mode == "step10":
+        z.write(HERE / "step10.py", "step10.py")
     if mode == "linkaudit":
         z.write(HERE / "link_audit.py", "link_audit.py")
     if mode == "step9":

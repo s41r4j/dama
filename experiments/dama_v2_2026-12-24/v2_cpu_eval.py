@@ -117,7 +117,11 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
     entries.extend(dict(e, bench="beam") for e in beam_manifest["histories"])
     beam_groups = {hid: (raw, qs) for hid, raw, qs in benchmark("beam", data)}
 
-    if mode == "linkaudit":
+    if mode == "step10":
+        from dama_model.event_pool import EventPool
+        from step10 import compare
+        arms = [("base", {})]
+    elif mode == "linkaudit":
         from link_audit import diagnose
         checkpoint, = Path("/kaggle/input").rglob("event_link.json")
         assert hashlib.sha256(checkpoint.read_bytes()).hexdigest() == "f802ae2cc699968f5d7049acd0f4fd96d5946943eb81608af2141370bcaf5100"
@@ -224,6 +228,12 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
                 m.add(turns)
                 DamaHub._restore_indexes(m, folder, e)
                 assert not m._needs_build()
+                if mode == "step10":
+                    events = EventPool(m._turns, m._reader.vectors)
+                    for qid, q, evidence in questions:
+                        rows.append(compare(m, events, bench, qid, q, evidence))
+                    del events
+                    continue
                 m.prepare_annotations(count_tokens=True)
                 restore_ms = 1000.0 * (time.perf_counter() - t_res)
                 warm = "When did the conversation begin?"
@@ -336,6 +346,10 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
     assert not beam_groups
     expected_total = len(arms) * 1048
     assert len(rows) == expected_total, (len(rows), expected_total)
+    if mode == "step10":
+        assert len({(r["bench"],r["qid"]) for r in rows}) == 1048
+        (out / "step10.json").write_text(json.dumps(rows))
+        return
     if mode == "linkaudit":
         assert len({(r["bench"], r["qid"]) for r in rows}) == 1048
         (out / "link_audit.json").write_text(json.dumps(rows))

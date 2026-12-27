@@ -546,3 +546,22 @@ the existing union at equal candidate count, measuring new citations,
 displacements and per-question recall separately. Use query text alone
 at inference. Evaluate ordering and summarization as diagnostic slices.
 Do not spend reader GPU time on these four variants.
+
+### Step 10 — Retrieve events before reranking
+
+Stage `pack_v2_cpu.py step10` on private CPU, then run `step10.py` on
+downloaded output. Read the same 1,048 pinned development questions.
+Represent an event by a source message in its immediate neighborhood.
+Average and normalize existing chunk embeddings per message, combine dense
+and BM25 rankings, then share relevance with messages one and two positions
+away inside the session. A query-only rule enables expansion for broad
+or temporal requests. The local arm ranks these events directly. The
+spread arm limits additions to two per date, falling back to session ID.
+
+Keep the top 64 original candidates by reciprocal rank fusion, then
+replace up to 48 redundant chunks, retaining at least one chunk per
+original message and exactly the original number of candidates. Histories
+without redundant chunks are unchanged. Retaining one chunk does not
+guarantee retaining the relevant passage. Check displaced evidence,
+per-question recall, full coverage and the two target BEAM slices before
+timing and reading packets. This is an offline retrieval diagnostic.
