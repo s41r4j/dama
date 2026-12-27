@@ -485,3 +485,24 @@ Compare against adapt_gate on the same 1,048 dev questions. Inspect
 coverage gains and losses separately on nondegraded pairs, deadline
 misses, token limits and uncached prompt count before GPU judging.
 No holdout use or promotion.
+
+#### Step 9 CPU result and decision, 27 December
+
+Training used 127,523 synthetic pairs (12,420 positive). Validation AUC
+was 0.9127 on 6,367 pairs (582 positive). The linked arm covered 662/981
+annotated questions versus 658/981 for adapt_gate. Both had 160 fallbacks,
+zero late reads and zero token overruns. P95 was 91.09 vs 91.05 ms.
+
+Of 859 pairs with both selectors finishing, only 12 packets changed
+(4 LME, 8 BEAM). No individual citation hit count or complete flag
+changed. All 131 double fallbacks produced identical packets. Of the 29
+control-only fallbacks the linked arm gained five complete cases and
+lost one. The 29 linked-only fallbacks had one gain and one loss.
+Thus asymmetric fallback explains the full apparent gain. No answer
+accuracy claim. Defer the 26 uncached prompts and keep linking disabled.
+
+Next measure where candidates disappear using one shared scored pool
+per question. Record support availability, topical eligibility, rank,
+whether already selected, logit rejection and replacement cost. Compare
+against uncapped retrieval before choosing whether to expand retrieval
+or retrain on predicted anchors. Keep annotations outside inference.
