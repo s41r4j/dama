@@ -62,6 +62,13 @@ def report(rows):
         assert sorted(r["qid"] for r in group) == sorted(json.loads((root/f"{b}_qids.json").read_text()))
         print(b, "missing", sum(r["gold"] - r["base"] for r in group),
               "in pool", sum(r["in_pool"] for r in group), "top32", sum(r["in_rank32"] for r in group))
+        for r in group:
+            assert 0 <= r["in_rank32"] <= r["in_pool"] <= r["gold"] - r["base"]
+        if b == "beam":
+            outside = Counter()
+            for r in group:
+                outside[r["qid"].split(":")[2]] += r["gold"] - r["base"] - r["in_pool"]
+            print("BEAM missing outside pool", outside.most_common())
         for name in ("original", "unseen", "full", "no_session"):
             print(name, dict(Counter(r[name]["reason"] for r in group)),
                   {k:sum(r[name][k] for r in group) for k in ("eligible", "added", "lost")})

@@ -525,3 +525,24 @@ the pinned IDs and reports missing citations, pool coverage, top-32
 coverage, decision reasons and citations added or displaced. The
 same-session ablation changes the logit scale as well as ranking.
 These diagnostics do not measure production latency or answer accuracy.
+
+#### Shared-score audit decision
+
+Verified 1,048 pinned development questions. Of 1,217 missing BEAM
+question–citation pairs, 793 were absent from the retrieved pool.
+Event ordering accounted for 440 and summarization for 221, together
+661/793 (83.4%). These are counts of citations, weighted toward tasks
+with many references, not counts of failed answers.
+
+Only 60 of the 424 in-pool misses reached the top 32. Expanding link
+selection to the whole pool raised eligible missing citations from 15
+to 114 but added one and displaced one. Removing the session bonus
+eliminated all promotions across the three benchmarks. No variant added
+a citation on LongMemEval or LoCoMo. All 21 missing LongMemEval citations
+were in the pool, so the BEAM retrieval diagnosis does not generalize.
+
+Keep the link head disabled. Next compare event-level retrieval against
+the existing union at equal candidate count, measuring new citations,
+displacements and per-question recall separately. Use query text alone
+at inference. Evaluate ordering and summarization as diagnostic slices.
+Do not spend reader GPU time on these four variants.
