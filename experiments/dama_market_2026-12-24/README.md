@@ -250,3 +250,18 @@ incomplete ingestion, length stops and empty answers. Ingestion diagnostics
 are saved separately before checking the token limit. Use
 `verify_memory_read.py` after download. Answer generation alone does
 not qualify either method for a sealed benchmark score.
+
+#### Multi-session development results
+
+Both processes completed 44 sessions with no reported writer length stops.
+Mem0 used 44 writer calls and 435 reader input packet tokens. LightMem
+used 171 calls and 681 tokens. Mem0 answered two and LightMem abstained.
+ENGRAM previously declined to give a count. The reference is three.
+None matched a previously judged answer in the checked dev caches.
+
+Manual inspection found a counting ambiguity. Two of three cited turns
+describe what may be the same exchange and outstanding pickup. Mem0
+included both mentions and the other cited item. This case alone cannot
+establish a retrieval failure. Preserve the original reference for scoring,
+flag for separate error analysis, and batch all three answers for dual
+judgment. These are development probes only.
