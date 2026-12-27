@@ -276,3 +276,19 @@ fits. The default adapter still returns all records. Check child status,
 session completion, writer length stops, packet token count and answer
 parsing with `verify(HERE / "out_memoryos_read", ("memoryos",))` from
 verify_memory_read.py. Dual judging remains separate.
+
+### 28 December — MemoryOS writer limit diagnostic
+
+The native worker completed 44 sessions in 2,816 seconds but two of 734
+writer calls hit their generation limits. The child failed before prefix
+selection or reading. The original ingestion report's 10,160 tokens
+describe the native packet only. No answer or benchmark credit.
+
+The separate private `memoryos_retry` development variant rebuilds the
+history because the failed job persisted no usable store. It repeats only
+length-stopped synchronous writer calls once at three times the original
+limit, bounded to 64–4,096 tokens. Count both attempts. Require a nonempty
+normal stop on each retry and reconcile counts before reading. Save the
+profile and first-record token counts to distinguish a budget failure.
+Keep P4 generation and the 1,500-token input limit unchanged. Report this
+variant separately from the native run.

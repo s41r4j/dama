@@ -6,6 +6,28 @@ from pathlib import Path
 import time
 
 
+def retry_writer(create, counters):
+    """Wrap the counted sync SDK in the isolated MemoryOS worker only."""
+    from threading import Lock
+    lock = Lock()
+
+    def wrapped(*args, **kw):
+        result = create(*args, **kw)
+        if result.choices[0].finish_reason != "length":
+            return result
+        limit = kw["max_tokens"]
+        with lock:
+            counters["attempts"] += 1
+            counters["limits"].append(limit)
+        retry = create(*args, **dict(kw, max_tokens=min(4096, max(64, 3 * limit))))
+        choice = retry.choices[0]
+        if choice.finish_reason == "stop" and (choice.message.content or "").strip():
+            with lock:
+                counters["recovered"] += 1
+        return retry
+    return wrapped
+
+
 def prefix_packet(head, items, limit=1500):
     """Retain profile and the longest complete native prefix, without splitting pages."""
     from dmbm.systems.base import lines, ntok
@@ -49,6 +71,12 @@ def probe(name, base_url, out, data):
 
     obj={"memoryos":BudgetMemoryOS, "engram":ExtendedEngram if os.environ.get("DAMA_EXTENDED")=="1" else BatchedEngram,"mem0":thirdparty.Mem0,"lightmem":graph_light.LightMem}[name](
         llm_url=base_url+"/v1",workdir=str(Path.cwd()/name))
+    recovery = name == "memoryos" and os.environ.get("DAMA_RETRY_WRITER") == "1"
+    if recovery:
+        from openai.resources.chat import completions
+        counters = dict(attempts=0, recovered=0, limits=[])
+        original = completions.Completions.create
+        completions.Completions.create = retry_writer(original, counters)
     started=time.monotonic()
     try:
         obj.ingest(data["qid"],sessions)
@@ -56,6 +84,8 @@ def probe(name, base_url, out, data):
         if name == "engram":
             obj.measure_budget = 1500
         packet=obj.context(data["qid"],data["question"],data["date"])
+        if recovery:
+            completions.Completions.create = original
         report=dict(done=obj.done,truncated=obj.truncated,seconds=elapsed,usage=dict(base.USAGE),
                     nonempty=bool(packet.strip() and packet!=base.NOT_FOUND),tokens=base.ntok(packet))
         if name=="engram":
@@ -73,13 +103,25 @@ def probe(name, base_url, out, data):
                 from openai import OpenAI
                 client = OpenAI(api_key="local", base_url=base_url+"/v1")
                 matched = packet
-                report["matched_tokens"] = report["tokens"]
+                if recovery:
+                    head, items = obj.context_parts
+                    report.update(retries=counters, profile_tokens=base.ntok(head),
+                                  native_records=len(items),
+                                  first_record_tokens=base.ntok(head + base.lines(items[:1])))
+                if name != "memoryos":
+                    report["matched_tokens"] = report["tokens"]
                 (out/(name+"_ingestion.json")).write_text(json.dumps(report))
-                assert not report["usage"].get("length_stops")
+                stops = report["usage"].get("length_stops", 0)
+                if recovery:
+                    assert stops == counters["attempts"] == counters["recovered"]
+                else:
+                    assert not stops
                 if name == "memoryos":
                     matched, n = prefix_packet(*obj.context_parts)
                     report.update(matched_tokens=base.ntok(matched), matched_records=n,
                                   native_records=len(obj.context_parts[1]))
+            if recovery:
+                (out/"memoryos_budget.json").write_text(json.dumps(report))
             assert base._TT.name == "o200k_base"
             assert 0 < base.ntok(matched) == report["matched_tokens"] <= 1500
             messages = data["messages"]
@@ -94,4 +136,6 @@ def probe(name, base_url, out, data):
             stem += "_" + data["qid"]
         (out/(stem+".json")).write_text(json.dumps(report))
     finally:
+        if recovery:
+            completions.Completions.create = original
         obj.close(data["qid"])
