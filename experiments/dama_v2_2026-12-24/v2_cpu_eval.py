@@ -117,7 +117,13 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
     entries.extend(dict(e, bench="beam") for e in beam_manifest["histories"])
     beam_groups = {hid: (raw, qs) for hid, raw, qs in benchmark("beam", data)}
 
-    if mode == "provenance":
+    if mode == "linkaudit":
+        from link_audit import diagnose
+        checkpoint, = Path("/kaggle/input").rglob("event_link.json")
+        assert hashlib.sha256(checkpoint.read_bytes()).hexdigest() == "f802ae2cc699968f5d7049acd0f4fd96d5946943eb81608af2141370bcaf5100"
+        weights = np.array(json.loads(checkpoint.read_text())["weights"])
+        arms = [("adapt_gate", dict(advice_mode="adaptive", provenance_pack=True))]
+    elif mode == "provenance":
         arms = [
             ("base", dict(advice_mode="off", provenance_pack=False, exchange_retrieval=False)),
             ("adaptive", dict(advice_mode="adaptive", provenance_pack=False, exchange_retrieval=False)),
@@ -226,6 +232,10 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
                 m.packet(warm, style)
                 m.deadline_ms = 100
                 for qid, q, evidence in questions:
+                    if mode == "linkaudit":
+                        m.deadline_ms = None
+                        rows.append(diagnose(m, style, bench, qid, q, evidence, weights))
+                        continue
                     t0 = time.perf_counter()
                     pk = m.packet(q, style)
                     elapsed = 1000.0 * (time.perf_counter() - t0)
@@ -326,6 +336,10 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
     assert not beam_groups
     expected_total = len(arms) * 1048
     assert len(rows) == expected_total, (len(rows), expected_total)
+    if mode == "linkaudit":
+        assert len({(r["bench"], r["qid"]) for r in rows}) == 1048
+        (out / "link_audit.json").write_text(json.dumps(rows))
+        return
     summary = _summarize_rows(rows)
     payload = {
         "mode": mode,

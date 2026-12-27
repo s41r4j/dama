@@ -29,22 +29,27 @@ def features(q, anchor, candidate):
             other == "user", change, number, min(100, len(b)) / 100)
 
 
-def link_packet(question, chosen, scores, costs, indices, turns, budget, weights):
+def link_packet(question, chosen, scores, costs, indices, turns, budget, weights, *, trace=None, depth=32, skip_selected=False):
     """Keep two anchors and promote at most one short, distinct support from the top 32."""
-    if len(chosen) < 3 or not MULTI.search(question):
+    def stop(reason):
+        if trace is not None:
+            trace["reason"] = reason
         return chosen
+
+    if len(chosen) < 3 or not MULTI.search(question):
+        return stop("query")
     q = set(tokenize(question))
     topic = {word for word in q if not MULTI.fullmatch(word) and word not in {"many", "long", "often"}}
     if not topic:
-        return chosen
-    order = np.argsort(-np.asarray(scores, dtype=float), kind="stable")[:32].tolist()
+        return stop("topic")
+    order = np.argsort(-np.asarray(scores, dtype=float), kind="stable")[:depth].tolist()
     anchor = event(turns[int(indices[chosen[0]])])
     if not (anchor[0] & topic):
-        return chosen
+        return stop("anchor")
     free = budget - sum(costs[j] for j in chosen[:2])
     candidates, rows = [], []
     for j in order:
-        if j in chosen[:2] or costs[j] > min(220, free):
+        if (skip_selected and j in chosen) or j in chosen[:2] or costs[j] > min(220, free):
             continue
         other = event(turns[int(indices[j])])
         if other[0] == anchor[0] or not (other[0] & topic):
@@ -53,16 +58,26 @@ def link_packet(question, chosen, scores, costs, indices, turns, budget, weights
             continue
         candidates.append(j)
         rows.append(features(q, anchor, other))
+    if trace is not None:
+        trace["candidates"] = candidates
     if not rows:
-        return chosen
+        return stop("eligible")
     logits = np.asarray(rows, dtype=float) @ weights[:-1] + weights[-1]
     best = int(np.argmax(logits))
     target = candidates[best]
-    if target in chosen or logits[best] <= 0:
-        return chosen
+    if trace is not None:
+        trace["best"] = target
+    if target in chosen:
+        return stop("already_selected")
+    if logits[best] <= 0:
+        return stop("logit")
     # Replace only the minimum necessary suffix of the original selection.
     result = list(chosen)
     used = sum(costs[j] for j in result) + costs[target]
     while used > budget:
         used -= costs[result.pop()]
-    return result + [target] if len(chosen) - len(result) <= 1 else chosen
+    if len(chosen) - len(result) > 1:
+        return stop("cost")
+    if trace is not None:
+        trace["reason"] = "promoted"
+    return result + [target]

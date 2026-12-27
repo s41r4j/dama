@@ -11,12 +11,14 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "provenance"
-assert mode in ("provenance", "exchange", "calib", "step5", "step7", "step8", "step9"), f"Unknown CPU mode {mode!r}"
+assert mode in ("provenance", "exchange", "calib", "step5", "step7", "step8", "step9", "linkaudit"), f"Unknown CPU mode {mode!r}"
 
 buf = io.BytesIO()
 with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
     for f in (ROOT / "code/dama_model").glob("*.py"):
         z.write(f, f"code/dama_model/{f.name}")
+    if mode == "linkaudit":
+        z.write(HERE / "link_audit.py", "link_audit.py")
     if mode == "step9":
         z.write(HERE / "train_links.py", "train_links.py")
     z.write(HERE / "v2_cpu_eval.py", "v2_cpu_eval.py")
@@ -91,6 +93,7 @@ title = f"DAMA V2 {mode.title()} CPU"
     "dataset_sources": ["anonymousus3r/dama-stage1b-beam-inputs",
                         *(["anonymousus3r/dama-v2-support-data"] if mode == "step9" else [])],
     "kernel_sources": [
+        *(["anonymousus3r/dama-v2-step9-cpu"] if mode == "linkaudit" else []),
         "anonymousus3r/dama-stage-2-dev-index",
         "anonymousus3r/dama-stage-2-index-profile",
         *(["anonymousus3r/dama-v2-residual-train"] if mode in ("step5", "step7") else []),

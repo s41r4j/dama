@@ -506,3 +506,22 @@ per question. Record support availability, topical eligibility, rank,
 whether already selected, logit rejection and replacement cost. Compare
 against uncapped retrieval before choosing whether to expand retrieval
 or retrain on predicted anchors. Keep annotations outside inference.
+
+### Step 9 shared-score audit
+
+Stage with `pack_v2_cpu.py linkaudit`. This private CPU job verifies the
+Step 9 weights by SHA-256 and scores the entire existing candidate pool
+once per dev question with deadlines disabled. It checks the baseline
+against the normal packer. Four decisions reuse those scores in sequence
+for comparison, each starting from the same baseline packet.
+
+1. Apply the original top-32 rule.
+2. Exclude already selected turns before choosing the best support.
+3. Expand the second rule to the full retrieved pool.
+4. Set the same-session coefficient to zero in the third rule.
+
+Run `link_audit.py` after downloading into out_linkaudit_cpu. It verifies
+the pinned IDs and reports missing citations, pool coverage, top-32
+coverage, decision reasons and citations added or displaced. The
+same-session ablation changes the logit scale as well as ranking.
+These diagnostics do not measure production latency or answer accuracy.
