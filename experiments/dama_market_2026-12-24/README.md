@@ -292,3 +292,14 @@ normal stop on each retry and reconcile counts before reading. Save the
 profile and first-record token counts to distinguish a budget failure.
 Keep P4 generation and the 1,500-token input limit unchanged. Report this
 variant separately from the native run.
+
+### Development judge batch
+
+`judge_batch.py stage` verifies the two ENGRAM reads and one each from
+Mem0 and LightMem. Add `--include-retry` only for a verified MemoryOS
+recovery result. This stages a private worker outside the checkout.
+Use the same flags with `verify` after downloading labels into
+`out_dev_judges`. The worker passes only question, reference and parsed
+response to the existing LongMemEval judge prompt. Check both verdicts
+against each input digest. Invalid verdicts fail the batch. Do not pool
+these convenience examples as a nine-method estimate.
