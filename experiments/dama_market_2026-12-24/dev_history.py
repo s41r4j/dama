@@ -6,10 +6,20 @@ from pathlib import Path
 import time
 
 
+def prefix_packet(head, items, limit=1500):
+    """Retain profile and the longest complete native prefix, without splitting pages."""
+    from dmbm.systems.base import lines, ntok
+    for n in range(len(items), 0, -1):
+        packet = head + lines(items[:n])
+        if ntok(packet) <= limit:
+            return packet, n
+    raise ValueError("No complete record fits with the profile")
+
+
 def run(name, base_url, out):
     if Path("compare.json").exists():
         data = json.loads(Path("compare.json").read_text())
-        assert name in ("mem0", "lightmem") and data["qid"] == "0a995998"
+        assert name in ("mem0", "lightmem", "memoryos") and data["qid"] == "0a995998"
         probe(name, base_url, out, data)
     elif Path("pair.json").exists():
         pair = json.loads(Path("pair.json").read_text())
@@ -32,7 +42,12 @@ def probe(name, base_url, out, data):
         sessions.append(Session(sid,group[0]["date"],[Turn(t["speaker"],t["text"],t["dia"]) for t in group]))
     assert (len(sessions),sum(len(s.turns) for s in sessions))==expected
     from engram_batch import BatchedEngram, ExtendedEngram
-    obj={"engram":ExtendedEngram if os.environ.get("DAMA_EXTENDED")=="1" else BatchedEngram,"mem0":thirdparty.Mem0,"lightmem":graph_light.LightMem}[name](
+    class BudgetMemoryOS(thirdparty.MemoryOS):
+        def render_context(self, head, items):
+            self.context_parts = (head, items)
+            return super().render_context(head, items)
+
+    obj={"memoryos":BudgetMemoryOS, "engram":ExtendedEngram if os.environ.get("DAMA_EXTENDED")=="1" else BatchedEngram,"mem0":thirdparty.Mem0,"lightmem":graph_light.LightMem}[name](
         llm_url=base_url+"/v1",workdir=str(Path.cwd()/name))
     started=time.monotonic()
     try:
@@ -61,6 +76,10 @@ def probe(name, base_url, out, data):
                 report["matched_tokens"] = report["tokens"]
                 (out/(name+"_ingestion.json")).write_text(json.dumps(report))
                 assert not report["usage"].get("length_stops")
+                if name == "memoryos":
+                    matched, n = prefix_packet(*obj.context_parts)
+                    report.update(matched_tokens=base.ntok(matched), matched_records=n,
+                                  native_records=len(obj.context_parts[1]))
             assert base._TT.name == "o200k_base"
             assert 0 < base.ntok(matched) == report["matched_tokens"] <= 1500
             messages = data["messages"]

@@ -265,3 +265,14 @@ included both mentions and the other cited item. This case alone cannot
 establish a retrieval failure. Preserve the original reference for scoring,
 flag for separate error analysis, and batch all three answers for dual
 judgment. These are development probes only.
+
+### MemoryOS development read
+
+`pack_preflight.py memoryos_read` stages one isolated MemoryOS process
+on the same 44-session development history, with a 70-minute limit after
+server startup. Keep its native profile and the longest complete prefix of
+its records in native order under 1,500 tokens. Fail if no whole record
+fits. The default adapter still returns all records. Check child status,
+session completion, writer length stops, packet token count and answer
+parsing with `verify(HERE / "out_memoryos_read", ("memoryos",))` from
+verify_memory_read.py. Dual judging remains separate.

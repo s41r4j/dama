@@ -1,5 +1,6 @@
 import base64,io,json,tempfile,zipfile,sys
-compare = sys.argv[1:] == ["memory_read"]
+memoryos = sys.argv[1:] == ["memoryos_read"]
+compare = memoryos or sys.argv[1:] == ["memory_read"]
 read_pair = sys.argv[1:] == ["engram_read"]
 multi = sys.argv[1:] == ["engram_multi"]
 extended = read_pair or multi or sys.argv[1:] == ["engram1024"]
@@ -84,6 +85,9 @@ if writer:
         script.write_text("import os\nos.environ['DAMA_DEV1']='1'\n"+script.read_text().replace("timeout=3600","timeout=7200"))
     if compare:
         meta.update(id="s41r4j/dama-market-memory-read",title="DAMA Market Memory Read")
+    if memoryos:
+        meta.update(id="s41r4j/dama-market-memoryos-read",title="DAMA Market MemoryOS Read")
+        script.write_text("import os\nos.environ['DAMA_MEMORYOS']='1'\n"+script.read_text())
     if engram:
         meta.update(id="s41r4j/dama-market-engram",title="DAMA Market Engram")
         script.write_text("import os\nos.environ['DAMA_ENGRAM']='1'\n"+script.read_text())

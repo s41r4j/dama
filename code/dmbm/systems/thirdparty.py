@@ -180,6 +180,9 @@ class MemoryOS(System):
                   for qa in m.short_term_memory.get_all()]
         prof = m.user_long_term_memory.get_raw_user_profile(m.user_id)
         head = f"USER PROFILE: {prof}\n" if prof and str(prof).lower() != "none" else ""
+        return self.render_context(head, items)
+
+    def render_context(self, head, items):
         return head + lines(items)
 
     def close(self, hid):
