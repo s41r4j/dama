@@ -11,12 +11,14 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "provenance"
-assert mode in ("provenance", "exchange", "calib", "step5", "step7", "step8"), f"Unknown CPU mode {mode!r}"
+assert mode in ("provenance", "exchange", "calib", "step5", "step7", "step8", "step9"), f"Unknown CPU mode {mode!r}"
 
 buf = io.BytesIO()
 with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
     for f in (ROOT / "code/dama_model").glob("*.py"):
         z.write(f, f"code/dama_model/{f.name}")
+    if mode == "step9":
+        z.write(HERE / "train_links.py", "train_links.py")
     z.write(HERE / "v2_cpu_eval.py", "v2_cpu_eval.py")
 
 code_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
@@ -86,7 +88,8 @@ title = f"DAMA V2 {mode.title()} CPU"
     "enable_gpu": False,
     "enable_tpu": False,
     "enable_internet": True,
-    "dataset_sources": ["anonymousus3r/dama-stage1b-beam-inputs"],
+    "dataset_sources": ["anonymousus3r/dama-stage1b-beam-inputs",
+                        *(["anonymousus3r/dama-v2-support-data"] if mode == "step9" else [])],
     "kernel_sources": [
         "anonymousus3r/dama-stage-2-dev-index",
         "anonymousus3r/dama-stage-2-index-profile",

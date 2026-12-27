@@ -337,7 +337,7 @@ class DamaMemory:
                  compact_ids: bool = False, stop_expired: bool = False,
                  provenance_pack: bool = False, provenance_gate: bool = True,
                  exchange_retrieval: bool = False, exchange_include_reply: bool = False,
-                 exchange_rrf_mode: str = "tail", witness_pack: bool = False):
+                 exchange_rrf_mode: str = "tail", witness_pack: bool = False, event_weights=None):
         if advice_mode not in ADVICE_MODES:
             raise ValueError(f"advice_mode must be one of {ADVICE_MODES}")
         self.encode_docs, self.encode_query, self.selector = encode_docs, encode_query, selector
@@ -351,6 +351,10 @@ class DamaMemory:
         self.diverse_dates = diverse_dates
         self.compact_ids = compact_ids
         self.stop_expired = stop_expired
+        self.event_weights = None if event_weights is None else np.array(event_weights, dtype=float)
+        if self.event_weights is not None and (self.event_weights.shape != (13,) or
+                                               not np.isfinite(self.event_weights).all()):
+            raise ValueError("Expected 12 event coefficients and an intercept")
         self.witness_pack = witness_pack
         self.provenance_pack = provenance_pack
         self.provenance_gate = provenance_gate
@@ -764,6 +768,10 @@ class DamaMemory:
                 )
             else:
                 chosen_j = pack(s, x["cost"], self.budget)
+            if self.event_weights is not None and not degraded and x.get("full") and p is not None:
+                from dama_model.event_link import link_packet
+                chosen_j = link_packet(x["q"], chosen_j, s, x["cost"], x["idx"], src,
+                                       self.budget, self.event_weights)
             if (self.witness_pack and style == "assistant" and not degraded
                     and x.get("full") and p is not None):
                 from dama_model.witness import compact_witnesses

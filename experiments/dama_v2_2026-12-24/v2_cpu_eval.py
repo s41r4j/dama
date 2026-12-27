@@ -97,6 +97,10 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
         bge_threads=1,
         colbert_spin=True,
     )
+    if mode == "step9":
+        from train_links import fit
+        source, = Path("/kaggle/input").rglob("support.bin")
+        weights = fit(source, out)
     manifest = json.loads((root / "dev_index_manifest.json").read_text())
     assert model.fast.fingerprint() == manifest["model"]
 
@@ -134,6 +138,9 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
             ("exch_legacy", dict(advice_mode="adaptive", provenance_pack=True, provenance_gate=True, exchange_retrieval=True, exchange_rrf_mode="legacy")),
             ("exch_tail", dict(advice_mode="adaptive", provenance_pack=True, provenance_gate=True, exchange_retrieval=True, exchange_rrf_mode="tail")),
         ]
+    elif mode == "step9":
+        common = dict(advice_mode="adaptive", provenance_pack=True, provenance_gate=True)
+        arms = [("adapt_gate", common), ("linked", dict(common, event_weights=weights))]
     elif mode == "step8":
         common = dict(advice_mode="adaptive", provenance_pack=True, provenance_gate=True)
         arms = [("adapt_gate", common), ("witness", dict(common, witness_pack=True))]

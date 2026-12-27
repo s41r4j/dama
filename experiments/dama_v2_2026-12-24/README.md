@@ -460,3 +460,28 @@ Keep witness off by default. Prioritize preserving distinct supporting
 events and corrections before pruning. Evaluate that policy on saved
 development cases before allocating another GPU run. Never use annotation
 coverage or benchmark identity to route live requests.
+
+### Step 9 — Learn links between supporting events
+
+Stage with `pack_v2_cpu.py step9` and check downloaded outputs with
+`v2_step9.py`. The private Kaggle CPU worker fits logistic regression
+on generated M1 and M6 multi-evidence questions. Each cited turn serves
+as an anchor. The other citations are positives, and up to 12 uncited
+high-overlap turns from the same history are negatives. Uncited turns
+can still be useful. The validation split follows the residual experiment
+(CRC32 of history ID modulo 20 equals zero). Pair AUC measures synthetic
+discrimination only. The deployed anchor is a prediction, unlike training.
+
+The experimental `event_weights` option accepts the 12 coefficients and
+intercept from the private event_link.json. Keep the original top two
+selections. On a temporal or comparison request, score candidates from
+the top 32 using lexical, speaker, session, date, change and number
+features. Admit at most one supporting line up to 220 tokens with a
+positive logit, displacing at most one tail selection. Preserve the default
+fallback and leave the frozen model unchanged. This links existing
+candidates and cannot recover an event absent from the pool.
+
+Compare against adapt_gate on the same 1,048 dev questions. Inspect
+coverage gains and losses separately on nondegraded pairs, deadline
+misses, token limits and uncached prompt count before GPU judging.
+No holdout use or promotion.
