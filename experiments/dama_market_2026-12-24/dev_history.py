@@ -7,7 +7,11 @@ import time
 
 
 def run(name, base_url, out):
-    if Path("pair.json").exists():
+    if Path("compare.json").exists():
+        data = json.loads(Path("compare.json").read_text())
+        assert name in ("mem0", "lightmem") and data["qid"] == "0a995998"
+        probe(name, base_url, out, data)
+    elif Path("pair.json").exists():
         pair = json.loads(Path("pair.json").read_text())
         assert name == "engram" and [x["qid"] for x in pair] == ["01493427", "0a995998"]
         for data in pair:
@@ -44,19 +48,30 @@ def probe(name, base_url, out, data):
         stem = name
         if "messages" in data:
             assert report["done"] == len(sessions) and not report["truncated"] and report["nonempty"]
-            assert not report["malformed"] and not report["invalid_routes"]
-            assert all(key.endswith("/stop/parsed") for key in report["outcomes"])
-            assert 0 < report["matched_records"] <= 25
-            assert 0 < base.ntok(obj.matched_packet) == report["matched_tokens"] <= 1500
+            if name == "engram":
+                assert not report["malformed"] and not report["invalid_routes"]
+                assert all(key.endswith("/stop/parsed") for key in report["outcomes"])
+                assert 0 < report["matched_records"] <= 25
+                matched = obj.matched_packet
+                client = obj.client
+            else:
+                from openai import OpenAI
+                client = OpenAI(api_key="local", base_url=base_url+"/v1")
+                matched = packet
+                report["matched_tokens"] = report["tokens"]
+                (out/(name+"_ingestion.json")).write_text(json.dumps(report))
+                assert not report["usage"].get("length_stops")
+            assert base._TT.name == "o200k_base"
+            assert 0 < base.ntok(matched) == report["matched_tokens"] <= 1500
             messages = data["messages"]
             assert messages[1]["content"].count("__PACKET__") == 1
-            messages[1]["content"] = messages[1]["content"].replace("__PACKET__", obj.matched_packet)
-            reply = obj.client.chat.completions.create(
+            messages[1]["content"] = messages[1]["content"].replace("__PACKET__", matched)
+            reply = client.chat.completions.create(
                 model=obj.llm_model, messages=messages, temperature=0, max_tokens=data["max_new"],
                 extra_body={"chat_template_kwargs":{"enable_thinking":False}})
             choice = reply.choices[0]
             assert choice.finish_reason == "stop" and choice.message.content.strip()
-            report.update(qid=data["qid"], raw=choice.message.content, packet=obj.matched_packet)
+            report.update(qid=data["qid"], raw=choice.message.content, packet=matched)
             stem += "_" + data["qid"]
         (out/(stem+".json")).write_text(json.dumps(report))
     finally:

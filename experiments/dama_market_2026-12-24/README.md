@@ -239,3 +239,14 @@ judgment. Batch the unmatched answer with future judge work. To localize
 the missing count, retain the full ranked records privately on the next
 writer run and compare coverage before and after prefix truncation.
 The current artifacts retain only the budgeted packet and native counts.
+
+### 27 December — Mem0 and LightMem multi-session development reads
+
+`pack_preflight.py memory_read` runs both methods in isolated processes
+against one shared dual-T4 Qwen server on the 44-session, 484-turn
+development history 0a995998. The same P4 reader and date as the ENGRAM
+probe are used. Require native packets within 1,500 tokens. Reject
+incomplete ingestion, length stops and empty answers. Ingestion diagnostics
+are saved separately before checking the token limit. Use
+`verify_memory_read.py` after download. Answer generation alone does
+not qualify either method for a sealed benchmark score.

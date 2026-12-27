@@ -1,9 +1,10 @@
 import base64,io,json,tempfile,zipfile,sys
+compare = sys.argv[1:] == ["memory_read"]
 read_pair = sys.argv[1:] == ["engram_read"]
 multi = sys.argv[1:] == ["engram_multi"]
 extended = read_pair or multi or sys.argv[1:] == ["engram1024"]
 engram = extended or sys.argv[1:] == ["engram"]
-dev = engram or sys.argv[1:] == ["dev1"]
+dev = compare or engram or sys.argv[1:] == ["dev1"]
 trace = sys.argv[1:] == ["trace"]
 bounded = sys.argv[1:] == ["bounded"]
 amem_only = bounded or sys.argv[1:] == ["amem"]
@@ -28,7 +29,7 @@ with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
         data={k:r[k] for k in ("qid","split","question","date")}
         data["turns"]=[{k:t[k] for k in ("session","date","dia","speaker","text")} for t in r["turns"]]
         z.writestr("dev.json",json.dumps(data))
-        if read_pair:
+        if read_pair or compare:
             sys.path.insert(0, str(src))
             from dama_model.memory import DamaMemory, READER_MAX_NEW
             model = DamaMemory(None, None)
@@ -41,7 +42,10 @@ with zipfile.ZipFile(buf,"w",zipfile.ZIP_DEFLATED) as z:
                 item["max_new"] = READER_MAX_NEW["assistant"]
                 pair.append(item)
             model.close()
-            z.writestr("pair.json", json.dumps(pair))
+            if compare:
+                z.writestr("compare.json", json.dumps(pair[1]))
+            else:
+                z.writestr("pair.json", json.dumps(pair))
         z.write(here/"dev_history.py","dev_history.py")
         z.write(here/"engram_batch.py","engram_batch.py")
     if writer:
@@ -78,6 +82,8 @@ if writer:
         meta.update(id="s41r4j/dama-market-dev1",title="DAMA Market Dev1")
         script=dest/"worker.py"
         script.write_text("import os\nos.environ['DAMA_DEV1']='1'\n"+script.read_text().replace("timeout=3600","timeout=7200"))
+    if compare:
+        meta.update(id="s41r4j/dama-market-memory-read",title="DAMA Market Memory Read")
     if engram:
         meta.update(id="s41r4j/dama-market-engram",title="DAMA Market Engram")
         script.write_text("import os\nos.environ['DAMA_ENGRAM']='1'\n"+script.read_text())
