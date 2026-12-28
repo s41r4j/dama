@@ -322,3 +322,28 @@ Llama accepted ENGRAM on 01493427. On 0a995998 both rejected ENGRAM,
 Mem0 and LightMem against the unchanged reference. The counting ambiguity
 described above remains relevant to interpretation. MemoryOS produced
 no response. No sealed scores or method rankings follow from these probes.
+
+## 28 December — Batching throughput, Graphiti fix, and pre-registered sealed protocol
+
+- **Mem0 4-way batching probe (`anonymousus3r/dama-market-mem0-batch4`):**
+  4 full LongMemEval dev histories (`01493427`, `031748ae`, `06878be2`, `06db6396`;
+  192 sessions, 2.13M prompt tokens) completed cleanly in 2,640 s (44.0 min =
+  **11.0 min/history**, 2.5× faster than single-history). All 4 packets were
+  421–485 tokens (≤ 1,500), KV cache stayed at 22–32% (60% prefix hit rate),
+  with 1 `length_stop` in 192 calls (0.5%).
+- **Graphiti full-history probe (`s41r4j/dama-market-graphiti-read`):**
+  v1 failed on Session 1 because `DEV` mode stripped `--structured-outputs-config`
+  (`xgrammar disable_any_whitespace=True`), causing 4,096-token runaway JSON
+  loops. Fixed in `writer_probe.py` and re-queued as v2 on `s41r4j`.
+- **Pre-registered sealed protocol (Council 3–0 unanimous: Opus 5.5, Astra, Neon):**
+  1. Exact 272 sealed LongMemEval-S holdout IDs (digest `c85adf4db1a7fb8e`),
+     sealed P4 assistant reader (`Qwen/Qwen3.5-9B`, temp 0, thinking off,
+     `max_new=400`, original date, `input_tokens <= 1500` o200k_base), dual
+     judges (Qwen2.5-7B + Llama-3.1-8B) run separately after collection.
+  2. Uniform `length_stop` rule across all methods: 1 bounded retry at
+     `min(4096, max(64, 2 * max_tokens))` logged per history; if retry still
+     hits `length`, keep adapter default and flag `retry_failed`.
+  3. Compute allocation: run sealed Mem0 on free Kaggle dual-T4 (8-way,
+     starting with Shard 0 `s0` = 8 histories on `anonymousus3r` to validate
+     8-way KV headroom before scaling across both accounts = 0 Colab CU);
+     reserve Colab A100 (172.92 CU) for ENGRAM first once Mem0 validates.

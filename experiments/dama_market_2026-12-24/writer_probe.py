@@ -89,7 +89,8 @@ def main():
            "--gpu-memory-utilization","0.90","--max-num-seqs","16","--seed","0",
            "--disable-custom-all-reduce","--structured-outputs-config",config]
     if DEV:
-        cmd=cmd[:-2]
+        if os.environ.get("DAMA_GRAPHITI") != "1":
+            cmd=cmd[:-2]
         cmd[cmd.index("16384")]="40960"
     if TRACE or LONG:
         cmd=(cmd if COMPACT_ONLY else cmd[:-2])+["--enforce-eager"]
