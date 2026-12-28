@@ -643,3 +643,19 @@ less used but not independent, since older runs scored them.
 
 Only then judge answers. Recall may not become score: a packet of only cited
 messages averaged 605 tokens without distractors, and this one will not.
+
+#### Blind routing check, failed
+
+`step11_routes.json` (local only, git-ignored, SHA-256 d5c7ff258d1f7e7d) holds
+60 paraphrases and 120 hard negatives written by a
+separate model with no access to the rule. The first version of `is_timeline`
+routed 5 of 60 positives (8%, gate 80%) and 3 of 120 negatives (2.5%, gate 2%).
+It matches 53/53 BEAM ordering questions, so it learned that benchmark's
+template. Gate 3 fails and this rule must not ship or support a general claim.
+
+Failures were inspected only for even-indexed items (half A). Odd-indexed items
+(half B) were counted but not read: 3 of 30 and 1 of 60. Keep them unread and
+use them to test the replacement. Extending the word list is not the fix, since
+people phrase this in too many ways. If the packet itself proves useful, train
+a small classifier on the query embedding that each read already computes,
+using separately written examples.
