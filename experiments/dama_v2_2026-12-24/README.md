@@ -711,3 +711,16 @@ test, and the original result stays a fail on gate 5.
 
 Before any reader test: the packet header says "exact words", which is not true
 of trimmed lines, and code or markup openings take up space in some histories.
+
+Timing rerun with the prepared lines: 53 of 53 timeline packets identical to
+the first run. Timeline reads p50 20.5, p95 26.0, max 29.6 ms, zero late. The
+default took p95 91.7 ms with 46 fallbacks on the same host. The timeline route
+skips the token encoder, so nearly all of its time is one query embedding.
+
+The cost moved to index preparation: p50 100 ms, max 548 ms per history. It
+reruns in full after any write or deletion, so a read arriving straight after a
+write would be late unless `prepare_timeline()` ran first. Make it incremental
+before serving live writes.
+
+Open: answer quality (no reader run yet), the routing rule (gate 3 failed), the
+"exact words" header, DamaHub support and incremental index updates.
