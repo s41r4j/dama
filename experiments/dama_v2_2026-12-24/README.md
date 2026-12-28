@@ -598,3 +598,43 @@ original pool, so most ordering reads could not benefit from expansion.
 Keep defaults. Next isolate packet quality without a deadline on the
 same scores, then test a bounded event-aware fallback against the original
 baseline before paying for reader judgments.
+
+### Step 11 — Timeline packets for the asker's own statements
+
+The planned event-aware fallback was dropped before implementation. Saved
+Step 10 reads show the deadline is not what loses ordering evidence. On the
+48 ordering questions that fell back, fallback packets held 21 of 523 cited
+messages. The earlier untimed base selector held 18, although that arm lacked
+adaptive scoring and provenance. The pool held 150 (205 with Step 10
+expansion). All ordering citations are the user's own messages, median 194
+characters over 8 of 10 sessions, and one chunk per cited message costs a
+median 541 tokens. Fallback itself tracks question length: 0% below 10 words,
+86% at 20–30 and 100% above 30. That is a separate problem affecting temporal
+and multi-session questions.
+
+`dama_model.timeline` routes on question text, ranks the user's messages over
+the full history and packs one chunk per message. It is not connected to
+DamaMemory yet. Stage the design sweep with `pack_v2_cpu.py step11` and read it
+with `step11.py`. It covers the pinned j=0 development questions only, with
+random and evenly spaced user messages as null controls and the default
+selector without a deadline as the main control.
+
+Council review on high effort (Astra, Opus): go with changes. Leave
+summarization out, because its older gold-evidence packet did not beat the
+normal one (39.0 vs 41.8), while ordering rose from 24.3 to 57.7. Keep the
+latency work separate.
+
+Gate fixed on 28 December before any sweep result. Freeze one design on j=0,
+then run once on the j=1 ordering questions of the same histories. These are
+less used but not independent, since older runs scored them.
+
+1. Ordering macro recall on j=1 at least 25%, with the paired history
+   bootstrap lower bound above zero against timed adapt_gate.
+2. Better than both null controls. Drop session balancing unless it helps.
+3. On paraphrases and hard negatives written without seeing the rule, at least
+   80% of positives routed and at most 2% of negatives.
+4. At most 1% of LongMemEval and LoCoMo routed, no complete packet lost there.
+5. Zero late or over-budget reads.
+
+Only then judge answers. Recall may not become score: a packet of only cited
+messages averaged 605 tokens without distractors, and this one will not.
