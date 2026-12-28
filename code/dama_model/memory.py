@@ -818,18 +818,25 @@ class DamaMemory:
 
     def prepare_timeline(self):
         """The asker's message index for the current turns, rebuilt after any write or deletion."""
-        from dama_model.timeline import TimelineIndex
+        from dama_model.timeline import TimelineIndex, trim
         with self._lock:
             if self._needs_build():
                 self._build()
             r = self._reader
             if self._timeline_cache is None or self._timeline_cache[0] is not r or self._timeline_cache[1] != r.n:
-                self._timeline_cache = r, r.n, TimelineIndex(self._turns, r.vectors)
+                index = TimelineIndex(self._turns, r.vectors)
+                # Rendering and counting every line here keeps that work out of the timed read.
+                index.lines = {}
+                for i in index.flat.tolist():
+                    turn = dict(self._turns[i], text=trim(self._turns[i]["text"]))
+                    line = render(turn, True)
+                    index.lines[i] = line, ntok(line + "\n"), ntok(render(turn)) + 1
+                self._timeline_cache = r, r.n, index
             return self._timeline_cache[2]
 
     def _timeline_packet(self, question):
         """Experimental: short openings of the asker's own messages, or None if they said nothing."""
-        from dama_model.timeline import topic, trim
+        from dama_model.timeline import topic
         t0 = time.perf_counter()
         index = self.prepare_timeline()
         t1 = time.perf_counter()
@@ -839,18 +846,14 @@ class DamaMemory:
         t3 = time.perf_counter()
         if not order:
             return None
-        # Costs use the rendered line, so the finished packet also stays within the budget.
+        # Both counts are capped, so the rendered packet also stays within the budget.
         chosen, tokens, used = {}, 0, ntok(PACKET_HEAD)
         for i in order:
-            turn = dict(self._turns[i], text=trim(self._turns[i]["text"]))
-            line = render(turn, True)
-            cost, plain = ntok(line + "\n"), ntok(render(turn)) + 1
+            line, cost, plain = index.lines[i]
             if used + cost <= self.budget and tokens + plain <= self.budget:
                 chosen[i] = line
                 used += cost
                 tokens += plain
-            if self.budget - used < 16:              # no line fits: its id, date and speaker alone cost more
-                break
         ids = sorted(chosen)
         text = PACKET_HEAD + "\n".join(chosen[i] for i in ids)
         return {"ids": [self._turns[i]["dia"] for i in ids], "evidence_p": None, "pool": len(order), "read": 0,

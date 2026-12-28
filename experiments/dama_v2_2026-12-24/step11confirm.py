@@ -53,7 +53,8 @@ def run(model, data, beam_path, entries, out):
                 assert pk["tokens"] <= 1500 and pk["rendered_tokens"] <= 1500
                 hits = len(gold & {d.rsplit(":", 1)[0] for d in pk["ids"]})
                 row["arms"][name] = dict(hits=hits, ms=ms, degraded=pk["degraded"], route=pk.get("route"),
-                                         lines=len(pk["ids"]), rendered=pk["rendered_tokens"], packet=pk["text"])
+                                         lines=len(pk["ids"]), rendered=pk["rendered_tokens"], packet=pk["text"],
+                                         stages=pk["ms"])
             for name, on in ((("control", False), ("timeline", True)) if n % 2 else (("timeline", True), ("control", False))):
                 read(name, on)
             if row["routed"]:
@@ -100,4 +101,13 @@ def report(rows):
 
 
 if __name__ == "__main__":
-    report(json.loads((Path(__file__).parent / "out_step11confirm_cpu/step11confirm.json").read_text()))
+    here = Path(__file__).parent
+    first = json.loads((here / "out_step11confirm_cpu/step11confirm.json").read_text())
+    if len(sys.argv) == 1:
+        report(first)
+    else:                                            # timing rerun: the selected packets must not have changed
+        again = json.loads((here / sys.argv[1] / "step11confirm.json").read_text())
+        old = {r["qid"]: r["arms"]["timeline"]["packet"] for r in first}
+        same = sum(old[r["qid"]] == r["arms"]["timeline"]["packet"] for r in again)
+        print("identical timeline packets", same, "/", len(old))
+        report(again)

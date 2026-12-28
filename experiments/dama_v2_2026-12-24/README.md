@@ -686,3 +686,28 @@ Off by default, assistant style only, not wired into DamaHub. The product packet
 caps rendered tokens too, so it holds fewer lines than the sweep.
 Run the one-time j=1 check with `pack_v2_cpu.py step11confirm`. Gate 3 has
 already failed, so a pass supports the packet, not the routing rule.
+
+#### One-time j=1 check: recall passed, latency failed
+
+53 questions, one per history, all matched by the template rule.
+
+| Packet | All | 100K | 500K |
+|---|---:|---:|---:|
+| Timed default (31 fallbacks) | 7.9% | 10.3% | 6.6% |
+| Random user messages | 13.3% | 20.2% | 9.7% |
+| Evenly spaced user messages | 15.9% | 32.1% | 7.6% |
+| **Timeline** | **38.4%** | 55.1% | 29.9% |
+
+Against the default +30.6 points [+22.8, +38.2], 45 wins, 5 ties, 3 losses.
+Against random +25.2 [+16.7, +33.5], against even spacing +22.5 [+14.6, +30.7].
+167 of 516 citations found, but only 2 of 53 packets complete.
+
+Gate 5 failed: 3 of 53 timeline reads were late (100.8, 132.6 and 136.2 ms,
+p95 97.9). None was over budget. The read rendered and token-counted user
+messages while packing. That work now happens when the index is prepared, with
+identical packets in a synthetic profile. The rerun repeats this check for
+timing only and must reproduce the saved packets. It is not a second accuracy
+test, and the original result stays a fail on gate 5.
+
+Before any reader test: the packet header says "exact words", which is not true
+of trimmed lines, and code or markup openings take up space in some histories.
