@@ -12,6 +12,8 @@ import numpy as np
 from .exchange import message_key, speaker_role
 from .hybrid import SparseIndex, _top
 
+TRIM_CHARS = 100
+
 _ORDER = re.compile(r"\b(?:in (?:chronological |the )?(?:order|sequence)|(?:the|what) (?:order|sequence)|"
                     r"chronological(?:ly)?|timeline)\b", re.I)
 _RAISED = (r"(?:brought up|bring up|mention(?:ed)?|discuss(?:ed)?|raised?|talked? about|asked?(?: you)?(?: about)?|"
@@ -43,12 +45,19 @@ def topic(question: str) -> str:
     return t if len(t.split()) >= 2 else question
 
 
+def trim(text: str, n: int = TRIM_CHARS) -> str:
+    """The opening of a message, cut at a word boundary. Openings usually name what is being raised."""
+    if len(text) <= n:
+        return text
+    cut = text.rfind(" ", 0, n)
+    return text[:cut if cut > n // 2 else n].rstrip(" ,;:") + "…"
+
+
 class TimelineIndex:
-    """Immutable snapshot of the asker's messages. Reuses the store's vectors and token counts."""
-    def __init__(self, turns, vectors, cost, *, balance: float = 0.5, first_chunk: bool = True):
-        if not len(turns) == len(vectors) == len(cost):
-            raise ValueError("Mismatched turn, vector and cost counts")
-        self.n, self.balance, self.first_chunk = len(turns), balance, first_chunk
+    """Immutable snapshot of the asker's messages. Reuses the store's vectors and adds no encoder work."""
+    def __init__(self, turns, vectors):
+        if len(turns) != len(vectors):
+            raise ValueError("Mismatched turn and vector counts")
         groups = {}
         for i, t in enumerate(turns):
             if speaker_role(t.get("speaker")) == "user":
@@ -58,12 +67,11 @@ class TimelineIndex:
         self.starts = np.cumsum([0] + [len(g) for g in self.chunks[:-1]]) if self.chunks else np.zeros(0, np.int64)
         self.sessions = [key[0] for key in groups]
         self.vectors = np.asarray(vectors)[self.flat]
-        self.cost = cost
         self.sparse = SparseIndex()
         self.sparse.add(" ".join(turns[i]["text"] for i in g) for g in self.chunks)
 
-    def select(self, question: str, qvec, budget: int) -> list[int]:
-        """Turn indices in time order, at most one chunk per message and `budget` tokens in total."""
+    def rank(self, question: str, qvec) -> list[int]:
+        """The best chunk of each user message, most relevant message first. qvec embeds topic(question)."""
         if not len(self.chunks):
             return []
         sim = self.vectors @ np.asarray(qvec, dtype=np.float32)
@@ -71,18 +79,5 @@ class TimelineIndex:
         score = np.zeros(len(self.chunks))
         for ranking in (_top(dense, len(dense)), _top(self.sparse.bm25(topic(question)), 128, positive=True)):
             score[ranking] += 1.0 / (32 + np.arange(len(ranking)))
-        queues = {}
-        for m in np.argsort(-score, kind="stable").tolist():
-            queues.setdefault(self.sessions[m], []).append(m)
-        taken, at, out, used = dict.fromkeys(queues, 0), dict.fromkeys(queues, 0), [], 0
-        while at:
-            s = max(at, key=lambda k: score[queues[k][at[k]]] / (1 + self.balance * taken[k]) ** 0.5)
-            m = queues[s][at[s]]
-            g = self.chunks[m]
-            i = int(g[0] if self.first_chunk else g[int(np.argmax(sim[self.starts[m]:self.starts[m] + len(g)]))])
-            if used + self.cost[i] <= budget:
-                out.append(i); used += self.cost[i]; taken[s] += 1
-            at[s] += 1
-            if at[s] == len(queues[s]):
-                del at[s]
-        return sorted(out)
+        best = [int(g[int(np.argmax(sim[s:s + len(g)]))]) for g, s in zip(self.chunks, self.starts)]
+        return [best[m] for m in np.argsort(-score, kind="stable").tolist()]

@@ -659,3 +659,30 @@ use them to test the replacement. Extending the word list is not the fix, since
 people phrase this in too many ways. If the packet itself proves useful, train
 a small classifier on the query embedding that each read already computes,
 using separately written examples.
+
+#### Design sweep on j=0 and frozen version, 28 December
+
+53 routed questions, one per history, macro recall of cited messages.
+
+| Packet | All | 100K | 500K |
+|---|---:|---:|---:|
+| Default selector, no deadline | 4.2% | 7.0% | 2.8% |
+| Random user messages, trimmed to 100 characters | 14.3% | 28.7% | 6.9% |
+| Evenly spaced user messages, trimmed | 17.9% | 34.2% | 9.5% |
+| Timeline, whole chunks | 23.2% | 37.5% | 15.8% |
+| **Timeline, trimmed to 100 characters (frozen)** | **28.9%** | 45.2% | 20.5% |
+| Best of 40 variants (separate user vectors, light balancing) | 31.7% | 49.6% | 22.4% |
+
+The frozen version beats the default by 24.7 points [+18.7, +31.0], random by
+14.6 [+8.4, +21.2] and even spacing by 11.0 [+2.7, +18.7]. Much of the total
+gain therefore comes from showing many short user messages at all. The best
+variant was not chosen: it needs a second set of vectors, and session balancing
+changed sign between variants. A trimmed message counts as found even if the
+cut removed the useful part, so only the reader can settle its value.
+
+Frozen as `DamaMemory(timeline=True)`: best chunk per user message, dense plus
+BM25 on the question without request wording, 100 characters, no balancing.
+Off by default, assistant style only, not wired into DamaHub. The product packet
+caps rendered tokens too, so it holds fewer lines than the sweep.
+Run the one-time j=1 check with `pack_v2_cpu.py step11confirm`. Gate 3 has
+already failed, so a pass supports the packet, not the routing rule.

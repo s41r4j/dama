@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from dama_model.timeline import TimelineIndex, is_timeline, topic
+from dama_model.memory import DamaMemory
+from dama_model.timeline import TimelineIndex, is_timeline, topic, trim
 
 
 def history(sessions=4, per=6):
@@ -35,16 +36,40 @@ def test_topic_drops_request_wording():
     assert topic("in order") == "in order"
 
 
-def test_one_user_chunk_per_message_within_budget():
+def test_ranks_one_user_chunk_per_message():
     turns, vecs = history()
-    cost = [10] * len(turns)
-    got = TimelineIndex(turns, vecs, cost).select("hiking", vecs[0], 55)
-    assert got == sorted(got) and len(got) == 5
+    got = TimelineIndex(turns, vecs).rank("hiking", vecs[0])
+    assert len(got) == 12 == len({turns[i]["mid"] for i in got})
     assert all(turns[i]["speaker"] == "user" for i in got)
-    assert len({turns[i]["mid"] for i in got}) == len(got)
+    assert TimelineIndex([dict(t, speaker="assistant") for t in turns], vecs).rank("hiking", vecs[0]) == []
 
 
-def test_empty_without_user_messages():
-    turns, vecs = history()
-    turns = [dict(t, speaker="assistant") for t in turns]
-    assert TimelineIndex(turns, vecs, [1] * len(turns)).select("hiking", vecs[0], 50) == []
+def test_trim_keeps_whole_words():
+    assert trim("short") == "short"
+    assert trim("alpha beta gamma delta", 12) == "alpha beta…"
+
+
+def test_packet_routes_only_when_enabled_and_follows_writes():
+    enc = lambda xs: np.tile(np.array([[1., 0.]], dtype=np.float32), (len(xs), 1))
+    turns = [dict(dia=f"s{s}:{k}", session=f"s{s}", date="1 May 2024", speaker="assistant" if k % 2 else "user",
+                  text=f"garden note {s} {k} " + "soil " * 60) for s in range(30) for k in range(4)]
+    q = "In what order did I bring up different garden topics across our conversations?"
+    off, on = DamaMemory(enc, enc, budget=600), DamaMemory(enc, enc, budget=600, timeline=True)
+    for m in (off, on):
+        m.add([dict(t) for t in turns])
+    assert is_timeline(q) and "route" not in off.packet(q, "assistant")
+    pk = on.packet(q, "assistant")
+    assert pk["route"] == "timeline" and max(pk["tokens"], pk["rendered_tokens"]) <= 600
+    assert pk["ids"] == [t["dia"] for t in turns if t["dia"] in set(pk["ids"])]
+    assert "assistant:" not in pk["text"] and pk["text"] in on.messages(q, "assistant", packet=pk)[1]["content"]
+    plain = "What soil did I choose?"
+    assert on.packet(plain, "assistant")["text"] == off.packet(plain, "assistant")["text"]
+    assert on.packet(q, "two_people")["text"] == off.packet(q, "two_people")["text"]
+    gone = pk["ids"][0]
+    on.delete([gone])
+    assert gone not in on.packet(q, "assistant")["ids"]
+    on.add([dict(dia="new:0", session="new", date="2 May 2024", speaker="user", text="garden")])
+    # All vectors tie here, so check the refreshed index rather than the new message's rank.
+    on.packet(q, "assistant")
+    assert len(on.prepare_timeline().chunks) == 60 and on._turns[-1]["dia"] == "new:0"
+    assert on._timeline_cache[1] == len(on._turns) == 120

@@ -67,7 +67,7 @@ def compare(m, model, bench, style, questions):
             continue
         turns = m._turns
         if index is None:
-            index = TimelineIndex(turns, m._reader.vectors, m._reader.ntok)
+            index = TimelineIndex(turns, m._reader.vectors)
             heads = [int(g[0]) for g in index.chunks]
             clean = np.asarray(model.encode_docs([f"user: {turns[i]['text']}" for i in heads]), dtype=np.float32)
             costs = {n: [ntok(render(dict(turns[i], text=trim(turns[i]["text"], n)))) + 1 for i in heads]

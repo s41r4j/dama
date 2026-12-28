@@ -115,6 +115,10 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
 
     entries = [e for e in manifest["histories"] if e["bench"] in ("lme", "locomo")]
     entries.extend(dict(e, bench="beam") for e in beam_manifest["histories"])
+    if mode == "step11confirm":
+        from step11confirm import run
+        run(model, data, beam_path, beam_manifest["histories"], out)
+        return
     beam_groups = {hid: (raw, qs) for hid, raw, qs in benchmark("beam", data)}
 
     if mode == "step11":

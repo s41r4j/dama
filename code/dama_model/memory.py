@@ -337,7 +337,7 @@ class DamaMemory:
                  compact_ids: bool = False, stop_expired: bool = False,
                  provenance_pack: bool = False, provenance_gate: bool = True,
                  exchange_retrieval: bool = False, exchange_include_reply: bool = False,
-                 exchange_rrf_mode: str = "tail", witness_pack: bool = False, event_weights=None):
+                 exchange_rrf_mode: str = "tail", witness_pack: bool = False, event_weights=None, timeline: bool = False):
         if advice_mode not in ADVICE_MODES:
             raise ValueError(f"advice_mode must be one of {ADVICE_MODES}")
         self.encode_docs, self.encode_query, self.selector = encode_docs, encode_query, selector
@@ -356,6 +356,7 @@ class DamaMemory:
                                                not np.isfinite(self.event_weights).all()):
             raise ValueError("Expected 12 event coefficients and an intercept")
         self.witness_pack = witness_pack
+        self.timeline, self._timeline_cache = timeline, None
         self.provenance_pack = provenance_pack
         self.provenance_gate = provenance_gate
         self.exchange_retrieval = exchange_retrieval
@@ -815,7 +816,56 @@ class DamaMemory:
         with self._lock:
             return self._packet(question, style)
 
+    def prepare_timeline(self):
+        """The asker's message index for the current turns, rebuilt after any write or deletion."""
+        from dama_model.timeline import TimelineIndex
+        with self._lock:
+            if self._needs_build():
+                self._build()
+            r = self._reader
+            if self._timeline_cache is None or self._timeline_cache[0] is not r or self._timeline_cache[1] != r.n:
+                self._timeline_cache = r, r.n, TimelineIndex(self._turns, r.vectors)
+            return self._timeline_cache[2]
+
+    def _timeline_packet(self, question):
+        """Experimental: short openings of the asker's own messages, or None if they said nothing."""
+        from dama_model.timeline import topic, trim
+        t0 = time.perf_counter()
+        index = self.prepare_timeline()
+        t1 = time.perf_counter()
+        qv = np.asarray(self.encode_query([topic(question)])[0], dtype=np.float32)
+        t2 = time.perf_counter()
+        order = index.rank(question, qv)
+        t3 = time.perf_counter()
+        if not order:
+            return None
+        # Costs use the rendered line, so the finished packet also stays within the budget.
+        chosen, tokens, used = {}, 0, ntok(PACKET_HEAD)
+        for i in order:
+            turn = dict(self._turns[i], text=trim(self._turns[i]["text"]))
+            line = render(turn, True)
+            cost, plain = ntok(line + "\n"), ntok(render(turn)) + 1
+            if used + cost <= self.budget and tokens + plain <= self.budget:
+                chosen[i] = line
+                used += cost
+                tokens += plain
+            if self.budget - used < 16:              # no line fits: its id, date and speaker alone cost more
+                break
+        ids = sorted(chosen)
+        text = PACKET_HEAD + "\n".join(chosen[i] for i in ids)
+        return {"ids": [self._turns[i]["dia"] for i in ids], "evidence_p": None, "pool": len(order), "read": 0,
+                "cap_read": 0, "degraded": False, "route": "timeline", "text": text, "tokens": tokens,
+                "rendered_tokens": ntok(text),
+                "ms": {"index": (t1 - t0) * 1000, "embed_query": (t2 - t1) * 1000, "pool": (t3 - t2) * 1000,
+                       "select": 0.0, "pack": (time.perf_counter() - t3) * 1000, "prune": 0.0}}
+
     def _packet(self, question, style):
+        if self.timeline and style == "assistant" and self._turns:
+            from dama_model.timeline import is_timeline
+            if is_timeline(question):
+                pk = self._timeline_packet(question)
+                if pk is not None:
+                    return pk
         got = self._lines([question], reserve_ms=self.render_reserve_ms, style=style)[0]
         by = self._turn_by_id
         if not got.get("degraded") and self._turns and self.advice_mode in ("lookup", "both") and advice_request(question, style):
