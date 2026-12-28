@@ -608,9 +608,14 @@ messages. The earlier untimed base selector held 18, although that arm lacked
 adaptive scoring and provenance. The pool held 150 (205 with Step 10
 expansion). All ordering citations are the user's own messages, median 194
 characters over 8 of 10 sessions, and one chunk per cited message costs a
-median 541 tokens. Fallback itself tracks question length: 0% below 10 words,
-86% at 20–30 and 100% above 30. That is a separate problem affecting temporal
-and multi-session questions.
+median 541 tokens. The same holds on every host: ordering hits stay between 20
+and 24 of 604 across eight saved arm results whose fallbacks range from 11 to 235.
+
+That range is itself a finding (Neon). For adapt_gate alone it was 11, 32, 160
+and 235 on identical questions, so it reflects the Kaggle host. On slow hosts
+nearly all fallbacks are questions of 20 or more words (195 of 219 in Step 10,
+9 of 219 in Step 8). Never compare fallback counts or coverage across runs.
+Long-query latency is a separate problem affecting temporal questions.
 
 `dama_model.timeline` routes on question text, ranks the user's messages over
 the full history and packs one chunk per message. It is not connected to
@@ -619,10 +624,10 @@ with `step11.py`. It covers the pinned j=0 development questions only, with
 random and evenly spaced user messages as null controls and the default
 selector without a deadline as the main control.
 
-Council review on high effort (Astra, Opus): go with changes. Leave
-summarization out, because its older gold-evidence packet did not beat the
-normal one (39.0 vs 41.8), while ordering rose from 24.3 to 57.7. Keep the
-latency work separate.
+Council review on high effort (Neon, Astra, Opus): go with changes. Neon
+preferred fixing latency first, the other two this. All three said to leave
+summarization out. Its older gold-evidence packet did not beat the
+normal one (39.0 vs 41.8), while ordering rose from 24.3 to 57.7.
 
 Gate fixed on 28 December before any sweep result. Freeze one design on j=0,
 then run once on the j=1 ordering questions of the same histories. These are
