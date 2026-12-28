@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from dama_model.memory import DamaMemory
+from dama_model.memory import TIMELINE_HEAD, DamaMemory
 from dama_model.timeline import TimelineIndex, is_timeline, topic, trim
 
 
@@ -41,7 +41,20 @@ def test_ranks_one_user_chunk_per_message():
     got = TimelineIndex(turns, vecs).rank("hiking", vecs[0])
     assert len(got) == 12 == len({turns[i]["mid"] for i in got})
     assert all(turns[i]["speaker"] == "user" for i in got)
+    assert all(turns[i]["dia"].endswith(":0") for i in got)
     assert TimelineIndex([dict(t, speaker="assistant") for t in turns], vecs).rank("hiking", vecs[0]) == []
+
+
+def test_ranks_by_best_chunk_but_returns_opening_chunk():
+    turns = [
+        dict(dia="0:0", mid=0, session="b0", date="May", speaker="user", text="unrelated opening"),
+        dict(dia="0:1", mid=0, session="b0", date="May", speaker="user", text="unrelated body"),
+        dict(dia="1:0", mid=1, session="b0", date="May", speaker="user", text="Here is my portfolio site"),
+        dict(dia="1:1", mid=1, session="b0", date="May", speaker="user", text="<section>CSS grid</section>"),
+    ]
+    vecs = np.array([[0.5, 0.0], [0.5, 0.0], [0.1, 0.0], [1.0, 0.0]], dtype=np.float32)
+    got = TimelineIndex(turns, vecs).rank("portfolio", np.array([1.0, 0.0], dtype=np.float32))
+    assert [turns[i]["dia"] for i in got] == ["1:0", "0:0"]
 
 
 def test_trim_keeps_whole_words():
@@ -60,6 +73,7 @@ def test_packet_routes_only_when_enabled_and_follows_writes():
     assert is_timeline(q) and "route" not in off.packet(q, "assistant")
     pk = on.packet(q, "assistant")
     assert pk["route"] == "timeline" and max(pk["tokens"], pk["rendered_tokens"]) <= 600
+    assert pk["text"].startswith(TIMELINE_HEAD) and "exact words" not in pk["text"]
     assert pk["ids"] == [t["dia"] for t in turns if t["dia"] in set(pk["ids"])]
     assert "assistant:" not in pk["text"] and pk["text"] in on.messages(q, "assistant", packet=pk)[1]["content"]
     plain = "What soil did I choose?"

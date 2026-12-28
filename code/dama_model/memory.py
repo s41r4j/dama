@@ -46,6 +46,7 @@ BGE_PREFIX = "Represent this sentence for searching relevant passages: "
 POOL = {"dense_k": 256, "bm25_k": 32, "entity_k": 16}
 BUDGET = 1500
 PACKET_HEAD = "MEMORY LINES (exact words, by date):\n"
+TIMELINE_HEAD = "MEMORY LINES (user message openings, trimmed if long, by date):\n"
 NOT_FOUND = "Not mentioned in the conversation."
 
 READER_RULES = {     # P4: LoCoMo-style (two people) and LongMemEval-style (user and assistant), verbatim from the runs
@@ -825,9 +826,9 @@ class DamaMemory:
             r = self._reader
             if self._timeline_cache is None or self._timeline_cache[0] is not r or self._timeline_cache[1] != r.n:
                 index = TimelineIndex(self._turns, r.vectors)
-                # Rendering and counting every line here keeps that work out of the timed read.
+                # Rendering and counting every opening line here keeps that work out of the timed read.
                 index.lines = {}
-                for i in index.flat.tolist():
+                for i in index.heads:
                     turn = dict(self._turns[i], text=trim(self._turns[i]["text"]))
                     line = render(turn, True)
                     index.lines[i] = line, ntok(line + "\n"), ntok(render(turn)) + 1
@@ -847,7 +848,7 @@ class DamaMemory:
         if not order:
             return None
         # Both counts are capped, so the rendered packet also stays within the budget.
-        chosen, tokens, used = {}, 0, ntok(PACKET_HEAD)
+        chosen, tokens, used = {}, 0, ntok(TIMELINE_HEAD)
         for i in order:
             line, cost, plain = index.lines[i]
             if used + cost <= self.budget and tokens + plain <= self.budget:
@@ -855,7 +856,7 @@ class DamaMemory:
                 used += cost
                 tokens += plain
         ids = sorted(chosen)
-        text = PACKET_HEAD + "\n".join(chosen[i] for i in ids)
+        text = TIMELINE_HEAD + "\n".join(chosen[i] for i in ids)
         return {"ids": [self._turns[i]["dia"] for i in ids], "evidence_p": None, "pool": len(order), "read": 0,
                 "cap_read": 0, "degraded": False, "route": "timeline", "text": text, "tokens": tokens,
                 "rendered_tokens": ntok(text),

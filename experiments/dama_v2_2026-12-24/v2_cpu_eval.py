@@ -119,6 +119,10 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
         from step11confirm import run
         run(model, data, beam_path, beam_manifest["histories"], out)
         return
+    if mode == "step11j0":
+        from step11j0 import run
+        run(model, data, beam_path, beam_manifest["histories"], out)
+        return
     beam_groups = {hid: (raw, qs) for hid, raw, qs in benchmark("beam", data)}
 
     if mode == "step11":

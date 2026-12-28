@@ -45,7 +45,7 @@ def build_manifest():
 def main(manifest=None, step=3):
     if manifest is None:
         manifest = build_manifest()
-    assert step in (3, 6, 8)
+    assert step in (3, 6, 8, 11)
     assert len(manifest) == len({x[-1] for x in manifest}) > 0
     dest = Path(tempfile.mkdtemp(prefix="v2-step3-reader-")) / "k_reserve_reader_23"
     dest.mkdir()
@@ -90,6 +90,9 @@ def main(manifest=None, step=3):
     if step == 8:
         meta.update(id="anonymousus3r/dama-v2-step8-reader", title="DAMA V2 Step8 Reader")
         meta["kernel_sources"][:2] = ["anonymousus3r/dama-v2-step8-cpu"]
+    if step == 11:
+        meta.update(id="anonymousus3r/dama-v2-step11-reader", title="DAMA V2 Step11 Reader")
+        meta["kernel_sources"][:2] = ["anonymousus3r/dama-v2-step11j0-cpu"]
     meta_path.write_text(json.dumps(meta))
     compile(p.read_text(), "run_stage2.py", "exec")
     print(f"MANIFEST_COUNT={len(manifest)}")

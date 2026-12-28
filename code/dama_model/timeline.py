@@ -63,6 +63,7 @@ class TimelineIndex:
             if speaker_role(t.get("speaker")) == "user":
                 groups.setdefault(message_key(t), []).append(i)
         self.chunks = [np.asarray(g, dtype=np.int64) for g in groups.values()]
+        self.heads = [int(g[0]) for g in self.chunks]
         self.flat = np.concatenate(self.chunks) if self.chunks else np.zeros(0, np.int64)
         self.starts = np.cumsum([0] + [len(g) for g in self.chunks[:-1]]) if self.chunks else np.zeros(0, np.int64)
         self.sessions = [key[0] for key in groups]
@@ -71,7 +72,7 @@ class TimelineIndex:
         self.sparse.add(" ".join(turns[i]["text"] for i in g) for g in self.chunks)
 
     def rank(self, question: str, qvec) -> list[int]:
-        """The best chunk of each user message, most relevant message first. qvec embeds topic(question)."""
+        """The opening chunk of each user message, ranked by best-chunk similarity and BM25. qvec embeds topic(question)."""
         if not len(self.chunks):
             return []
         sim = self.vectors @ np.asarray(qvec, dtype=np.float32)
@@ -79,5 +80,4 @@ class TimelineIndex:
         score = np.zeros(len(self.chunks))
         for ranking in (_top(dense, len(dense)), _top(self.sparse.bm25(topic(question)), 128, positive=True)):
             score[ranking] += 1.0 / (32 + np.arange(len(ranking)))
-        best = [int(g[int(np.argmax(sim[s:s + len(g)]))]) for g, s in zip(self.chunks, self.starts)]
-        return [best[m] for m in np.argsort(-score, kind="stable").tolist()]
+        return [self.heads[m] for m in np.argsort(-score, kind="stable").tolist()]
