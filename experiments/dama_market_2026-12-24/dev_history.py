@@ -41,7 +41,7 @@ def prefix_packet(head, items, limit=1500):
 def run(name, base_url, out):
     if Path("compare.json").exists():
         data = json.loads(Path("compare.json").read_text())
-        assert name in ("mem0", "lightmem", "memoryos") and data["qid"] == "0a995998"
+        assert name in ("mem0", "lightmem", "memoryos", "graphiti_zep") and data["qid"] == "0a995998"
         probe(name, base_url, out, data)
     elif Path("pair.json").exists():
         pair = json.loads(Path("pair.json").read_text())
@@ -69,7 +69,7 @@ def probe(name, base_url, out, data):
             self.context_parts = (head, items)
             return super().render_context(head, items)
 
-    obj={"memoryos":BudgetMemoryOS, "engram":ExtendedEngram if os.environ.get("DAMA_EXTENDED")=="1" else BatchedEngram,"mem0":thirdparty.Mem0,"lightmem":graph_light.LightMem}[name](
+    obj={"memoryos":BudgetMemoryOS, "engram":ExtendedEngram if os.environ.get("DAMA_EXTENDED")=="1" else BatchedEngram,"mem0":thirdparty.Mem0,"lightmem":graph_light.LightMem,"graphiti_zep":graph_light.Graphiti}[name](
         llm_url=base_url+"/v1",workdir=str(Path.cwd()/name))
     recovery = name == "memoryos" and os.environ.get("DAMA_RETRY_WRITER") == "1"
     if recovery:
@@ -120,6 +120,16 @@ def probe(name, base_url, out, data):
                     matched, n = prefix_packet(*obj.context_parts)
                     report.update(matched_tokens=base.ntok(matched), matched_records=n,
                                   native_records=len(obj.context_parts[1]))
+                elif name == "graphiti_zep" and report["tokens"] > 1500:
+                    raw_lines = [ln for ln in packet.splitlines() if ln.strip()]
+                    for k in range(len(raw_lines), 0, -1):
+                        cand = "\n".join(raw_lines[:k])
+                        if base.ntok(cand) <= 1500:
+                            matched = cand
+                            report.update(matched_tokens=base.ntok(cand), matched_records=k, native_records=len(raw_lines))
+                            break
+                    else:
+                        raise ValueError("No Graphiti edge fits within 1500 tokens")
             if recovery:
                 (out/"memoryos_budget.json").write_text(json.dumps(report))
             assert base._TT.name == "o200k_base"

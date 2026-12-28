@@ -1,7 +1,8 @@
 import base64,io,json,tempfile,zipfile,sys
+graphiti_read = sys.argv[1:] == ["graphiti_read"]
 retry_writer = sys.argv[1:] == ["memoryos_retry"]
 memoryos = retry_writer or sys.argv[1:] == ["memoryos_read"]
-compare = memoryos or sys.argv[1:] == ["memory_read"]
+compare = graphiti_read or memoryos or sys.argv[1:] == ["memory_read"]
 read_pair = sys.argv[1:] == ["engram_read"]
 multi = sys.argv[1:] == ["engram_multi"]
 extended = read_pair or multi or sys.argv[1:] == ["engram1024"]
@@ -89,6 +90,9 @@ if writer:
     if memoryos:
         meta.update(id="s41r4j/dama-market-memoryos-read",title="DAMA Market MemoryOS Read")
         script.write_text("import os\nos.environ['DAMA_MEMORYOS']='1'\n"+script.read_text())
+    if graphiti_read:
+        meta.update(id="s41r4j/dama-market-graphiti-read",title="DAMA Market Graphiti Read")
+        script.write_text("import os\nos.environ['DAMA_GRAPHITI']='1'\n"+script.read_text())
     if retry_writer:
         meta.update(id="s41r4j/dama-market-memoryos-retry",title="DAMA Market MemoryOS Retry")
         script.write_text("import os\nos.environ['DAMA_RETRY_WRITER']='1'\n"+script.read_text())

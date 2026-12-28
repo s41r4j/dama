@@ -120,6 +120,8 @@ def main():
                 methods = ("engram",) if os.environ.get("DAMA_ENGRAM")=="1" else ("mem0","lightmem")
                 if os.environ.get("DAMA_MEMORYOS") == "1":
                     methods = ("memoryos",)
+                if os.environ.get("DAMA_GRAPHITI") == "1":
+                    methods = ("graphiti_zep",)
                 for name in methods:
                     procs[name]=subprocess.Popen([sys.executable,__file__,name],start_new_session=True,
                         env=dict(os.environ,CUDA_VISIBLE_DEVICES=""),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
