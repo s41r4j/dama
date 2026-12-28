@@ -303,3 +303,13 @@ Use the same flags with `verify` after downloading labels into
 response to the existing LongMemEval judge prompt. Check both verdicts
 against each input digest. Invalid verdicts fail the batch. Do not pool
 these convenience examples as a nine-method estimate.
+
+#### MemoryOS recovery outcome and judging roster
+
+All 44 sessions completed. All four length stops at 2,000 tokens recovered
+on the bounded retry. Native output used 10,370 tokens. The profile alone
+required 2,116 tokens and the first record with profile required 2,754.
+The profile-preserving variant therefore failed before reading. Exclude it
+from the four-answer development judge batch and do not score it as zero.
+A future pages-only diagnostic must be labeled separately. No third
+ingestion was submitted.

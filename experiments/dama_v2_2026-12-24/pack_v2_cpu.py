@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "provenance"
-assert mode in ("provenance", "exchange", "calib", "step5", "step7", "step8", "step9", "linkaudit", "step10"), f"Unknown CPU mode {mode!r}"
+assert mode in ("provenance", "exchange", "calib", "step5", "step7", "step8", "step9", "linkaudit", "step10", "step10pack"), f"Unknown CPU mode {mode!r}"
 
 buf = io.BytesIO()
 with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:

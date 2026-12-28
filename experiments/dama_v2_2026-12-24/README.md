@@ -565,3 +565,20 @@ without redundant chunks are unchanged. Retaining one chunk does not
 guarantee retaining the relevant passage. Check displaced evidence,
 per-question recall, full coverage and the two target BEAM slices before
 timing and reading packets. This is an offline retrieval diagnostic.
+
+#### Step 10 pool results and timed follow-up
+
+The local arm changed 209 BEAM pools, recovered 109 question–citation
+pairs and lost zero at message granularity. Complete pools rose from
+286 to 307, with macro recall from 74.64% to 78.57%. Ordering recall
+rose from 31.47% to 47.11%, summarization from 54.49% to 60.49%.
+Date spreading recovered 47 pairs with 296 complete pools. Neither arm
+changed LME or LoCoMo. This is a same-development-set selection decision.
+Chunk displacement may still reduce answer quality.
+
+Stage `pack_v2_cpu.py step10pack` for adapt_gate versus local on the
+same timed read protocol. The immutable event index is built at restore,
+invalidated on writes, and disabled by default. New sources get 99% of
+the minimum original RRF value and fresh content features. Preserve the
+original union for deadline fallback. Check `step10pack.py` before judging,
+separating the full paired run from reads where both selectors finished.

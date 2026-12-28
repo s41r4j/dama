@@ -167,6 +167,7 @@ class HybridReader:
         self.has_time = array("f")
         self.ms_per_pair: float | None = None
         self.exchange_index = None
+        self.event_pool = None
 
     # ------------------------------------------------------------------ write
     def add(self, texts, vecs, *, pair_texts=None, ntok=None, prev=None, speakers=None, sel_texts=None):
@@ -176,6 +177,8 @@ class HybridReader:
         sel_texts: each line in the selector's format (dama_model.contract.format_line; default texts)."""
         vecs = np.asarray(vecs, dtype=np.float32)
         m = len(texts)
+        if m:
+            self.event_pool = None  # immutable snapshot, rebuild explicitly after writes
         if self._vec is None:
             self._vec = np.zeros((max(64, 2 * m), vecs.shape[1]), dtype=np.float32)
         while self.n + m > len(self._vec):
@@ -278,6 +281,18 @@ class HybridReader:
             rrf_vals = np.fromiter(rrf.values(), dtype=np.float64, count=len(idx))
         if not len(idx):
             return idx, np.zeros((0, len(FEATURES)), dtype=np.float32), T
+        if self.event_pool is not None:
+            if self.exchange_index is not None:
+                raise ValueError("Event and exchange expansion need separate pools")
+            expanded = np.asarray(self.event_pool.expand(query, qvec, idx, rrf_vals.astype(np.float32)),
+                                  dtype=np.int64)
+            if not np.array_equal(expanded, idx):
+                if exchange_meta is not None:
+                    exchange_meta.update(orig_idx=idx, orig_rrf=rrf)
+                # New sources enter below the original tail. Recompute all content features below.
+                changed = expanded != idx
+                rrf_vals[changed] = rrf_vals.min() * 0.99
+                idx = expanded
         b = bm[idx]; lo, hi = float(b.min()), float(b.max())
         cols = [dense[idx], (b - lo) / (hi - lo) if hi > lo else np.zeros(len(idx)), rrf_vals,
                 ent[idx], np.frombuffer(self.loglen, dtype=np.float32)[idx]]

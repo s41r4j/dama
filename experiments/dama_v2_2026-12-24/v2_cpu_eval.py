@@ -117,7 +117,11 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
     entries.extend(dict(e, bench="beam") for e in beam_manifest["histories"])
     beam_groups = {hid: (raw, qs) for hid, raw, qs in benchmark("beam", data)}
 
-    if mode == "step10":
+    if mode == "step10pack":
+        from dama_model.event_pool import EventPool
+        common = dict(advice_mode="adaptive", provenance_pack=True)
+        arms = [("adapt_gate", common), ("local", common)]
+    elif mode == "step10":
         from dama_model.event_pool import EventPool
         from step10 import compare
         arms = [("base", {})]
@@ -228,6 +232,8 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
                 m.add(turns)
                 DamaHub._restore_indexes(m, folder, e)
                 assert not m._needs_build()
+                if mode == "step10pack" and arm_name == "local":
+                    m._reader.event_pool = EventPool(m._turns, m._reader.vectors)
                 if mode == "step10":
                     events = EventPool(m._turns, m._reader.vectors)
                     for qid, q, evidence in questions:
