@@ -313,3 +313,12 @@ The profile-preserving variant therefore failed before reading. Exclude it
 from the four-answer development judge batch and do not score it as zero.
 A future pages-only diagnostic must be labeled separately. No third
 ingestion was submitted.
+
+#### Verified development judgments, 28 December
+
+Version 2 completed after the version 1 import failure. All four saved
+input digests matched and both judges agreed on each response. Qwen and
+Llama accepted ENGRAM on 01493427. On 0a995998 both rejected ENGRAM,
+Mem0 and LightMem against the unchanged reference. The counting ambiguity
+described above remains relevant to interpretation. MemoryOS produced
+no response. No sealed scores or method rankings follow from these probes.
