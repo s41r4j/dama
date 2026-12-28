@@ -724,3 +724,34 @@ before serving live writes.
 
 Open: answer quality (no reader run yet), the routing rule (gate 3 failed), the
 "exact words" header, DamaHub support and incremental index updates.
+
+#### Opening-chunk fix and j=0 reader ceiling test — CLOSED (28 December)
+
+Audit of the `j=1` packets found a sweep-to-production mismatch: `step11.py`
+rendered chunk `:0` openings (`g[0]`), whereas `TimelineIndex.rank()` returned
+the highest-scoring chunk (`best[m]`), putting mid-message HTML/code chunks
+into 43/53 packets (318/2,313 lines, 13.7%). Fixed `TimelineIndex.rank()` to
+rank by best-chunk similarity + BM25 while returning `g[0]` openings, updated
+`prepare_timeline()` to count only `index.heads`, and replaced `PACKET_HEAD`
+with `TIMELINE_HEAD` (`MEMORY LINES (user message openings, trimmed if long, by date):`).
+All 259 tests in `code/tests` pass.
+
+To test whether timeline packets improve answers before building a classifier
+(and without contaminating `j=1`), `step11j0.py` generated the 53 fixed `j=0`
+BEAM `event_ordering` packets on private CPU (`anonymousus3r/dama-v2-step11j0-cpu`,
+zero GPU): 28.89% recall (100K 45.16%, 500K 20.51%), p95 28.3 ms, max 38.4 ms,
+0 late, 100% `:0` openings, max 1,489 rendered tokens. Those 53 uncached
+prompts were judged by Qwen3.5-9B + dual judges (`anonymousus3r/dama-v2-step11-reader`,
+2,528 s ≈ 0.70 GPU hours on `anonymousus3r`) and paired against the verified
+Step 6 `adapt_gate` scores on the exact same 53 `j=0` questions.
+
+- **Result:** `adapt_gate` **21.77%** → `timeline` **23.48%** (**+1.71 pp**, 95% CI
+  `[-0.20, +3.87]`, 24 wins, 18 losses, 11 ties; 100K +1.57 pp, 500K +1.79 pp;
+  Qwen 20.20%, Llama 26.77%).
+- **Kill threshold (≥ +15.0 pp):** **FAIL.** Even on the 12 questions with ≥ 50%
+  recall, mean score was 24.09% vs 23.30% below 50% (`r = 0.184`). Trimmed
+  100-character openings with ~41 distractor lines do not translate recall into
+  reader accuracy.
+- **Decision:** Close Step 11 timeline packets. Do not build a query classifier,
+  incremental timeline index, or DamaHub wiring. Keep `timeline=False` default
+  and v1 unchanged.
