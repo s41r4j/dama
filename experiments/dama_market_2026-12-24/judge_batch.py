@@ -4,6 +4,8 @@ import hashlib
 import io
 import json
 import sys
+import subprocess
+import os
 import tempfile
 import zipfile
 from pathlib import Path
@@ -39,6 +41,31 @@ def collect(include_retry):
     return jobs
 
 
+def preflight(payload):
+    """Exercise the assembled imports and judge prompt path without models or checkout paths."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            archive.extractall(root)
+        smoke = """
+import json, sys
+from pathlib import Path
+root = Path.cwd()
+sys.path[:0] = [str(root), str(root / 'code'), *map(str, (root / 'experiments').iterdir())]
+import dama_paper_v3b as runner
+import dama_model.contract
+from judge_worker import strict_client
+assert Path(dama_model.contract.__file__).is_relative_to(root)
+rows = json.loads(Path('jobs.json').read_text())
+def fake(messages, **kwargs):
+    return ['yes'] * len(messages), [], []
+runner.Bm.judge(strict_client(fake), rows)
+assert rows and all(r['qwen_correct'] is True for r in rows)
+"""
+        subprocess.run([sys.executable, "-I", "-c", smoke], cwd=root, check=True,
+                       env=dict(os.environ, HF_HUB_OFFLINE="1"), timeout=90)
+
+
 def stage(jobs):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -46,11 +73,12 @@ def stage(jobs):
             folder, = HERE.parent.glob(prefix + "_*")
             for f in folder.glob("*.py"):
                 z.write(f, f.relative_to(ROOT))
-        for pkg in ("dama_agent", "dama_train"):
+        for pkg in ("dama_agent", "dama_train", "dama_model"):
             for f in (ROOT/"code"/pkg).rglob("*.py"):
                 z.write(f, f.relative_to(ROOT))
         z.writestr("jobs.json", json.dumps(jobs))
         z.write(HERE/"judge_worker.py", "judge_worker.py")
+    preflight(buf.getvalue())
     worker = """import base64, io, os, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 work = Path(tempfile.mkdtemp())
