@@ -582,3 +582,19 @@ invalidated on writes, and disabled by default. New sources get 99% of
 the minimum original RRF value and fresh content features. Preserve the
 original union for deadline fallback. Check `step10pack.py` before judging,
 separating the full paired run from reads where both selectors finished.
+
+#### Step 10 timed packets, 28 December
+
+Both variants covered 653/981 annotated questions with zero late or
+over-budget reads across 1,048 questions. P95 was 91.349 ms for control
+and 91.430 ms for local. Fallbacks increased from 235 to 265. Across BEAM
+the local arm gained four complete packets and lost four. Among the 319
+BEAM pairs where both selectors finished it gained three, lost none and
+added six net hits. This selected subset cannot establish a production win.
+
+Of 53 ordering questions, 47 fell back in both arms, two in one arm and
+only four finished both selectors. Fallback deliberately restores the
+original pool, so most ordering reads could not benefit from expansion.
+Keep defaults. Next isolate packet quality without a deadline on the
+same scores, then test a bounded event-aware fallback against the original
+baseline before paying for reader judgments.
