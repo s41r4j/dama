@@ -755,3 +755,23 @@ Step 6 `adapt_gate` scores on the exact same 53 `j=0` questions.
 - **Decision:** Close Step 11 timeline packets. Do not build a query classifier,
   incremental timeline index, or DamaHub wiring. Keep `timeline=False` default
   and v1 unchanged.
+
+### Step 12 — `unified_dense=True` CPU Ablation — REJECTED (29 December)
+
+Paired 1,048-question dev CPU ablation (`anonymousus3r/dama-v2-unified-cpu` v3,
+0 GPU) comparing `adapt_gate` (BGE + GTE) vs `adapt_unified` (`unified_dense=True`,
+swapping `HybridReader._vec` to `FastStore.dense_means()` and dropping BGE ONNX,
+plus removing duplicate `q_batch` in `fast.py:query_with_dense`).
+
+- **Latency:** p50 **57.91 → 51.34 ms** (`-6.57 ms`), p95 **83.48 → 70.42 ms**
+  (`-13.06 ms`), late reads `1 → 0`, fallbacks `6 → 5`.
+- **Evidence coverage (complete / 981):** **665 → 617 (-48 complete packets!)**
+  - LME: `191 → 190` (`/208`, `-1`)
+  - LoCoMo: **`255 → 216`** (`/299`, **`-39`, -13.0 pp collapse**)
+  - BEAM: `219 → 211` (`/474`, `-8`)
+- **Why:** Mean-pooled single-turn ColBERT vectors lack BGE's previous-turn key
+  context (`key_texts`), causing severe two-person coreference recall loss on
+  LoCoMo.
+- **Decision:** **Reject `unified_dense=True`** on the current selector. Keep
+  BGE intact and target only the 22-layer GTE query tower (Fix A: asymmetric
+  distilled query student) for Pillars 3 + 4 speedup.
