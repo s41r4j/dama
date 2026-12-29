@@ -331,12 +331,7 @@ class ColBERT:
         if not qs:
             return np.zeros((0, Q_LEN, self.dim), np.float32), np.zeros((0, self.dim), np.float32)
         qv = self.queries(qs)
-        if self.kind == "gte":
-            _, att = self.q_batch(qs)
-            m = att.numpy().astype(np.float32)[..., None]
-            s = (qv * m).sum(axis=1)
-        else:
-            s = qv.mean(axis=1)
+        s = qv.sum(axis=1) if self.kind == "gte" else qv.mean(axis=1)
         s = s / np.maximum(np.linalg.norm(s, axis=-1, keepdims=True), 1e-12)
         return qv, s.astype(np.float32)
 

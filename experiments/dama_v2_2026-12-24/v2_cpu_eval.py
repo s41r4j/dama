@@ -166,6 +166,12 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
     elif mode == "step9":
         common = dict(advice_mode="adaptive", provenance_pack=True, provenance_gate=True)
         arms = [("adapt_gate", common), ("linked", dict(common, event_weights=weights))]
+    elif mode == "unified":
+        common = dict(advice_mode="adaptive", provenance_pack=True, provenance_gate=True)
+        arms = [
+            ("adapt_gate", common),
+            ("adapt_unified", dict(common, unified_dense=True)),
+        ]
     elif mode == "step8":
         common = dict(advice_mode="adaptive", provenance_pack=True, provenance_gate=True)
         arms = [("adapt_gate", common), ("witness", dict(common, witness_pack=True))]
@@ -243,6 +249,10 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
                 m.add(turns)
                 DamaHub._restore_indexes(m, folder, e)
                 assert not m._needs_build()
+                if mode == "unified" and arm_name == "adapt_unified":
+                    m._reader.vectors = m._fast_store.dense_means()
+                    m.encode_query = model.fast.colbert.embed_queries
+                    m._reader.encode_query = model.fast.colbert.embed_queries
                 if mode == "step10pack" and arm_name == "local":
                     m._reader.event_pool = EventPool(m._turns, m._reader.vectors)
                 if mode == "step10":
