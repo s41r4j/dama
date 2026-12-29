@@ -251,7 +251,7 @@ def run_eval(mode: str, work: Path, data: Path, root: Path, out: Path):
                 assert not m._needs_build()
                 if mode == "unified" and arm_name == "adapt_unified":
                     m.unified_dense = True
-                    m._reader.vectors = m._fast_store.dense_means()
+                    m._reader._vec = m._fast_store.dense_means()
                     m.encode_query = model.fast.colbert.embed_queries
                     m._reader.encode_query = model.fast.colbert.embed_queries
                 if mode == "step10pack" and arm_name == "local":
