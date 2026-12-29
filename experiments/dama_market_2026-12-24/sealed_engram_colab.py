@@ -1,11 +1,12 @@
-"""Sealed Goal 2 LongMemEval-S ENGRAM runner for Colab A100 (resumable, per-history checkpointed).
+"""Sealed Goal 2 LongMemEval-S ENGRAM runner for Colab H100 / A100 (council-approved, resumable).
 
-Run inside Colab VM after uploading the zipped bundle:
-  python run_sealed_engram.py --start 0 --end 4 --workers 4   # 4-history pilot (~5 min after startup)
-  python run_sealed_engram.py --start 0 --end 272 --workers 4 # full 272 sealed run (skips done qids)
-
-Or locally to build the self-contained upload archive:
-  python sealed_engram_colab.py pack
+Council guardrails (29 Dec 2026, Opus 5.5 / Astra / Neon unanimous):
+- GPU order: H100 -> A100 (skip L4 due to 95M prefill FLOPs > 140 CU).
+- Shared FP32 CUDA bge-small embedder (~0.2 GB, thread-locked) + vLLM --gpu-memory-utilization 0.85,
+  --max-model-len 8192, --max-num-seqs 128, --dtype bfloat16.
+- Length-stratified 4-history pilot (20/40/60/80th pct by turn count) after warmup; project total CU
+  from (setup_CU + live_CU/hr * pilot_wall_s * total_turns / pilot_turns / 3600); abort if > 95 CU.
+- Full run fans out 8 histories x 16 threads = 128 concurrent requests, reusing pilot checkpoints.
 """
 from __future__ import annotations
 
@@ -54,7 +55,7 @@ def pack_bundle() -> Path:
     return dest
 
 
-RUNNER = r"""import argparse, json, os, re, signal, subprocess, sys, time, urllib.request
+RUNNER = r"""import argparse, json, os, re, subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from threading import Lock
@@ -72,14 +73,26 @@ def parse_answer(text: str) -> str:
     return lines[-1].strip() if lines else ""
 
 
+class LockedEncoder:
+    def __init__(self, device: str = "cuda"):
+        from sentence_transformers import SentenceTransformer
+        self._m = SentenceTransformer("BAAI/bge-small-en-v1.5", device=device)
+        self._lock = Lock()
+
+    def encode(self, *args, **kw):
+        with self._lock:
+            return self._m.encode(*args, **kw)
+
+
 def ensure_server():
     try:
         with urllib.request.urlopen(BASE + "/health", timeout=2) as r:
             if r.status == 200:
                 print("[engram] reusing running vLLM server", flush=True)
-                return None
+                return 0.0
     except OSError:
         pass
+    t_setup = time.monotonic()
     os.environ.update(
         HF_HOME="/content/hf_cache",
         TOKENIZERS_PARALLELISM="false",
@@ -93,39 +106,41 @@ def ensure_server():
     cmd = [
         "/content/vllm_env/bin/vllm", "serve", "Qwen/Qwen3.5-9B", "--served-model-name", "m",
         "--host", "127.0.0.1", "--port", "8011", "--dtype", "bfloat16",
-        "--max-model-len", "16384", "--gpu-memory-utilization", "0.90",
-        "--max-num-seqs", "64", "--seed", "0",
+        "--max-model-len", "8192", "--gpu-memory-utilization", "0.85",
+        "--max-num-seqs", "128", "--seed", "0",
     ]
     srv = subprocess.Popen(cmd, start_new_session=True, stdout=(OUT / "server.log").open("a"), stderr=subprocess.STDOUT)
-    t0 = time.monotonic()
-    while time.monotonic() - t0 < 900:
+    while time.monotonic() - t_setup < 900:
         if srv.poll() is not None:
             raise RuntimeError("vLLM exited early; check /content/engram_out/server.log")
         try:
             with urllib.request.urlopen(BASE + "/health", timeout=3) as r:
                 if r.status == 200:
-                    print(f"[engram] vLLM ready in {time.monotonic() - t0:.1f}s", flush=True)
-                    return srv
+                    dur = round(time.monotonic() - t_setup, 1)
+                    print(f"[engram] vLLM ready in {dur}s", flush=True)
+                    return dur
         except OSError:
             pass
         time.sleep(3)
     raise TimeoutError("vLLM startup timeout")
 
 
-def ensure_data(wanted: set[str]):
+def ensure_data(wanted: list[str]):
     from huggingface_hub import hf_hub_download
     items_dir = Path("/content/engram_items")
     items_dir.mkdir(parents=True, exist_ok=True)
-    missing = [q for q in wanted if not (items_dir / f"{q}.json").exists()]
-    if not missing:
-        return items_dir
+    meta_path = items_dir / "_turn_counts.json"
+    if meta_path.exists() and all((items_dir / f"{q}.json").exists() for q in wanted):
+        return items_dir, json.loads(meta_path.read_text())
     raw_path = hf_hub_download("xiaowu0162/longmemeval-cleaned", "longmemeval_s_cleaned.json", repo_type="dataset")
-    miss_set = set(missing)
+    want_set = set(wanted)
+    counts = {}
     for it in json.loads(Path(raw_path).read_text()):
         qid = it["question_id"]
-        if qid not in miss_set:
+        if qid not in want_set:
             continue
         sessions = []
+        nturns = 0
         for sid, date, sess in zip(it["haystack_session_ids"], it["haystack_dates"], it["haystack_sessions"]):
             turns = []
             for i, t in enumerate(sess):
@@ -134,13 +149,17 @@ def ensure_data(wanted: set[str]):
                     turns.append(dict(dia=f"{qid}:{sid}:{i}", speaker=t.get("role", "user"), text=txt))
             if turns:
                 sessions.append(dict(sid=f"{qid}:{sid}", date=date, turns=turns))
+                nturns += len(turns)
+        counts[qid] = nturns
         (items_dir / f"{qid}.json").write_text(
             json.dumps(dict(qid=qid, question=it["question"].strip(), date=it.get("question_date") or "", sessions=sessions))
         )
-    return items_dir
+    assert len(counts) == len(want_set)
+    meta_path.write_text(json.dumps(counts))
+    return items_dir, counts
 
 
-def run_one(qid: str, cfg: dict, items_dir: Path):
+def run_one(qid: str, cfg: dict, items_dir: Path, encoder):
     from dmbm.schema import Session, Turn
     from dmbm.systems import base
     from engram_batch import ExtendedEngram
@@ -189,7 +208,7 @@ def run_one(qid: str, cfg: dict, items_dir: Path):
                 self.counts[f"{kind}/{ch.finish_reason}/{status}"] += 1
             return val
 
-    obj = SealedEngram(llm_url=BASE + "/v1", workdir=f"/content/engram_work/{qid}")
+    obj = SealedEngram(encoder=encoder, llm_url=BASE + "/v1", workdir=f"/content/engram_work/{qid}")
     t0 = time.monotonic()
     try:
         obj.ingest(qid, sessions)
@@ -228,44 +247,64 @@ def run_one(qid: str, cfg: dict, items_dir: Path):
         )
         RES.mkdir(parents=True, exist_ok=True)
         out_file.write_text(json.dumps(rec))
-        return f"ok {rec['seconds']}s tok={tok}"
+        return f"ok {rec['seconds']}s tok={tok} retries={retries}"
     finally:
         obj.close(qid)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--start", type=int, default=0)
-    ap.add_argument("--end", type=int, default=4)
-    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--mode", choices=["pilot", "full"], default="pilot")
+    ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
 
     cfg = json.loads(Path("config.json").read_text())
-    qids = cfg["qids"][args.start:args.end]
-    ensure_server()
-    items_dir = ensure_data(set(qids))
+    setup_s = ensure_server()
+    items_dir, counts = ensure_data(cfg["qids"])
+    encoder = LockedEncoder("cuda")
 
-    # Warm BGE embedder once in main thread before concurrent workers
-    from dmbm.systems.engram import _embedder
-    _embedder()
+    # Warmup 1 short call to vLLM + 1 encode so timing excludes cold start
+    from openai import OpenAI
+    OpenAI(api_key="local", base_url=BASE + "/v1").chat.completions.create(
+        model="m", messages=[{"role": "user", "content": "Say ok"}], max_tokens=8, temperature=0,
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+    )
+    encoder.encode(["warmup"], normalize_embeddings=True)
 
+    ordered = sorted(cfg["qids"], key=lambda q: (counts[q], q))
+    if args.mode == "pilot":
+        idxs = [int(p * (len(ordered) - 1)) for p in (0.20, 0.40, 0.60, 0.80)]
+        target = [ordered[i] for i in idxs]
+        workers = 4
+    else:
+        target = [q for q in cfg["qids"] if not (RES / f"{q}.json").exists()]
+        workers = args.workers
+
+    target_turns = sum(counts[q] for q in target)
+    total_turns = sum(counts.values())
     t0 = time.monotonic()
     done = failed = 0
-    with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futs = {pool.submit(run_one, q, cfg, items_dir): q for q in qids}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futs = {pool.submit(run_one, q, cfg, items_dir, encoder): q for q in target}
         for fut in as_completed(futs):
             q = futs[fut]
             try:
                 msg = fut.result()
                 done += 1
-                print(f"[{done}/{len(qids)}] {q}: {msg}", flush=True)
+                print(f"[{done}/{len(target)}] {q} (turns={counts[q]}): {msg}", flush=True)
             except Exception as exc:
                 failed += 1
                 print(f"[FAIL] {q}: {type(exc).__name__}: {exc}", flush=True)
     wall = round(time.monotonic() - t0, 2)
-    print(json.dumps(dict(start=args.start, end=args.end, workers=args.workers,
-                          done=done, failed=failed, wall_seconds=wall,
-                          sec_per_history=round(wall / max(1, done), 2))), flush=True)
+    proj_h = round(wall * (total_turns / max(1, target_turns)) / 3600.0, 2)
+    summary = dict(
+        mode=args.mode, workers=workers, setup_seconds=setup_s,
+        done=done, failed=failed, target_turns=target_turns, total_turns=total_turns,
+        wall_seconds=wall, sec_per_history=round(wall / max(1, done), 2),
+        projected_272_hours=proj_h,
+    )
+    (OUT / f"{args.mode}_summary.json").write_text(json.dumps(summary, indent=2))
+    print("SUMMARY=" + json.dumps(summary), flush=True)
 
 
 if __name__ == "__main__":
