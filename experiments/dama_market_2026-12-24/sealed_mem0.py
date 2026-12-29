@@ -32,10 +32,10 @@ def sealed_qids() -> list[str]:
     return ids
 
 
-def stage(account: str, shard_name: str, start: int, end: int, workers: int = 8) -> Path:
+def stage(account: str, shard_name: str, start: int, end: int, workers: int = 8, explicit_qids: list[str] | None = None) -> Path:
     assert account in ("s41r4j", "anonymousus3r"), f"Unauthorized account: {account}"
     all_ids = sealed_qids()
-    qids = all_ids[start:end]
+    qids = explicit_qids if explicit_qids is not None else all_ids[start:end]
     assert qids, "Empty shard"
 
     sys.path.insert(0, str(SRC))
@@ -304,26 +304,34 @@ def main():
         statuses = {}
         t_run = time.monotonic()
         hard_end = t_run + 37800  # 10.5h safety margin inside Kaggle 12h limit
+        err_dir = OUT / "errors"
+        err_dir.mkdir(parents=True, exist_ok=True)
         try:
             while (queue or active) and time.monotonic() < hard_end:
                 while queue and len(active) < cfg["workers"]:
                     q = queue.pop(0)
-                    active[q] = subprocess.Popen(
+                    err_f = (err_dir / f"{q}.err").open("w")
+                    active[q] = (subprocess.Popen(
                         [sys.executable, __file__, q],
                         start_new_session=True,
                         env=dict(os.environ, CUDA_VISIBLE_DEVICES=""),
                         stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                    )
+                        stderr=err_f,
+                    ), err_f)
                 for q in list(active):
-                    rc = active[q].poll()
+                    p, ef = active[q]
+                    rc = p.poll()
                     if rc is not None:
+                        ef.close()
+                        if rc == 0:
+                            (err_dir / f"{q}.err").unlink(missing_ok=True)
                         statuses[q] = rc
                         del active[q]
                 time.sleep(3)
         finally:
-            for p in active.values():
+            for p, ef in active.values():
                 stop(p)
+                ef.close()
         wall = round(time.monotonic() - t_run, 2)
         (OUT / "shard_summary.json").write_text(
             json.dumps(dict(shard=cfg["shard"], workers=cfg["workers"], wall_seconds=wall,
@@ -341,6 +349,19 @@ if __name__ == "__main__":
 """
 
 if __name__ == "__main__":
-    acct, name, s, e = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
-    w = int(sys.argv[5]) if len(sys.argv) > 5 else 8
-    print(stage(acct, name, s, e, w))
+    if sys.argv[2] == "missing":
+        acct, shard_name = sys.argv[1], sys.argv[3]
+        w = int(sys.argv[4]) if len(sys.argv) > 4 else 8
+        all_ids = set(sealed_qids())
+        done = set()
+        for d in sorted(HERE.glob("out_mem0_s*")):
+            for p in (d / "results").glob("*.json"):
+                r = json.loads(p.read_text())
+                if r["done"] == r["sessions"] and not r["truncated"] and 0 <= r["input_tokens"] <= 1500 and r["raw"].strip():
+                    done.add(r["qid"])
+        missing = sorted(all_ids - done)
+        print(stage(acct, shard_name, 0, len(missing), w, explicit_qids=missing))
+    else:
+        acct, name, s, e = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+        w = int(sys.argv[5]) if len(sys.argv) > 5 else 8
+        print(stage(acct, name, s, e, w))
