@@ -313,12 +313,12 @@ def main():
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "uv"], check=True, timeout=150)
     subprocess.run(["uv", "venv", "--python", "3.12", "env"], check=True, timeout=180)
     subprocess.run(["uv", "pip", "install", "-q", "--python", "env/bin/python", "vllm==0.32.0"], check=True, timeout=720)
-    # 0.78 utilization leaves ~3.2 GB VRAM free per T4 for LLMLingua-2 + MiniLM GPU workers
+    # 0.83 utilization + 12288 max_model_len leaves ~2.5 GB VRAM/T4 for GPU LLMLingua-2 + MiniLM and ~0.9 GB KV cache
     cmd = [
         "env/bin/vllm", "serve", "Qwen/Qwen3.5-9B", "--served-model-name", "m",
         "--host", "127.0.0.1", "--port", "8011", "--dtype", "half",
-        "--tensor-parallel-size", "2", "--max-model-len", "32768",
-        "--gpu-memory-utilization", "0.78", "--max-num-seqs", "16", "--seed", "0",
+        "--tensor-parallel-size", "2", "--max-model-len", "12288",
+        "--gpu-memory-utilization", "0.83", "--max-num-seqs", "16", "--seed", "0",
         "--disable-custom-all-reduce",
     ]
     server = subprocess.Popen(cmd, start_new_session=True, stdout=(OUT / "server.log").open("w"), stderr=subprocess.STDOUT)
