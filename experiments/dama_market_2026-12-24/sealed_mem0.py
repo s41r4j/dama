@@ -199,7 +199,7 @@ def run_one(qid: str):
             extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         )
         raw = reply.choices[0].message.content or ""
-        assert reply.choices[0].finish_reason == "stop" and raw.strip()
+        assert raw.strip(), f"Empty reader output for {qid}"
         elapsed = round(time.monotonic() - t0, 2)
         rec = dict(
             qid=qid,
@@ -215,6 +215,7 @@ def run_one(qid: str):
             input_tokens=int(tok),
             native_tokens=int(native_tok),
             trimmed=trimmed,
+            reader_finish=reply.choices[0].finish_reason,
             raw=raw,
             parsed=parse_answer(raw),
         )

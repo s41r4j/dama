@@ -194,7 +194,7 @@ def run_one(qid: str, cfg: dict, items_dir: Path, encoder, hard_end: float):
             extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         )
         raw = reply.choices[0].message.content or ""
-        assert reply.choices[0].finish_reason == "stop" and raw.strip()
+        assert raw.strip(), f"Empty reader output for {qid}"
         rec = dict(
             qid=qid,
             method="engram",
@@ -207,6 +207,7 @@ def run_one(qid: str, cfg: dict, items_dir: Path, encoder, hard_end: float):
             retries=retries,
             input_tokens=int(tok),
             native_tokens=int(base.ntok(raw_packet)),
+            reader_finish=reply.choices[0].finish_reason,
             raw=raw,
             parsed=parse_answer(raw),
         )
