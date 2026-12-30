@@ -329,12 +329,12 @@ def main():
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "uv"], check=True, timeout=150)
     subprocess.run(["uv", "venv", "--python", "3.12", "env"], check=True, timeout=180)
     subprocess.run(["uv", "pip", "install", "-q", "--python", "env/bin/python", "vllm==0.32.0"], check=True, timeout=720)
-    # 0.80 utilization + 12288 max_model_len leaves ~3.0 GB VRAM/T4 for 2 GPU workers and ~0.47 GB KV cache (>2x peak)
+    # 0.79 utilization + 12288 max_model_len + balanced <=2 workers/GPU leaves ample VRAM headroom & KV cache
     cmd = [
         "env/bin/vllm", "serve", "Qwen/Qwen3.5-9B", "--served-model-name", "m",
         "--host", "127.0.0.1", "--port", "8011", "--dtype", "half",
         "--tensor-parallel-size", "2", "--max-model-len", "12288",
-        "--gpu-memory-utilization", "0.80", "--max-num-seqs", "16", "--seed", "0",
+        "--gpu-memory-utilization", "0.79", "--max-num-seqs", "16", "--seed", "0",
         "--disable-custom-all-reduce",
     ]
     server = subprocess.Popen(cmd, start_new_session=True, stdout=(OUT / "server.log").open("w"), stderr=subprocess.STDOUT)
@@ -376,13 +376,11 @@ def main():
             hard_end = t_run + 37800
             err_dir = OUT / "errors"
             err_dir.mkdir(parents=True, exist_ok=True)
-            slot = 0
             try:
                 while (queue or active) and time.monotonic() < hard_end:
                     while queue and len(active) < cfg["workers"]:
                         q = queue.pop(0)
-                        gpu_id = str(slot % 2)
-                        slot += 1
+                        gpu_id = min(("0", "1"), key=lambda g: sum(1 for _, _, gg in active.values() if gg == g))
                         err_f = (err_dir / f"{q}.err").open("w")
                         active[q] = (subprocess.Popen(
                             [sys.executable, __file__, q, "cuda:0", ""],
@@ -390,9 +388,9 @@ def main():
                             env=dict(os.environ, CUDA_VISIBLE_DEVICES=gpu_id),
                             stdout=subprocess.DEVNULL,
                             stderr=err_f,
-                        ), err_f)
+                        ), err_f, gpu_id)
                     for q in list(active):
-                        p, ef = active[q]
+                        p, ef, _ = active[q]
                         rc = p.poll()
                         if rc is not None:
                             ef.close()
@@ -402,7 +400,7 @@ def main():
                             del active[q]
                     time.sleep(3)
             finally:
-                for p, ef in active.values():
+                for p, ef, _ in active.values():
                     stop(p)
                     ef.close()
             (OUT / "shard_summary.json").write_text(
