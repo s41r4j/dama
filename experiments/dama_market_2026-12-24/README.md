@@ -19,6 +19,7 @@ questions together 10,000 times with NumPy default_rng seed 0. Require the lower
 | DAMA v1 | 77.76% | — |
 | RAG, Qwen3-Embedding-0.6B | 74.45% | +3.31 [−1.10, +7.90] |
 | Vector, BGE-small | 66.73% | +11.03 [+5.70, +16.54] |
+| **Mem0 (`mem0ai==2.2.1`)** | **60.11%** | **+17.65 [+11.58, +23.53]** |
 
 Remaining methods require dev validation and a versioned protocol before use.
 Use the adapters under code/dmbm/systems at b20c793 for Mem0, A-Mem, MemoryOS,
@@ -347,3 +348,30 @@ no response. No sealed scores or method rankings follow from these probes.
      starting with Shard 0 `s0` = 8 histories on `anonymousus3r` to validate
      8-way KV headroom before scaling across both accounts = 0 Colab CU);
      reserve Colab A100 (172.92 CU) for ENGRAM first once Mem0 validates.
+
+## 30 December — Sealed Mem0 (Method 3/9), LightMem GPU Parity, and Graphiti Diagnosis
+
+- **Official Sealed Mem0 (`out/mem0.jsonl`, verified via `audit.py`, 0 Colab CU):**
+  Completed all 272/272 sealed LongMemEval-S holdout histories across shards `s0`–`s6`
+  on free Kaggle dual-T4 (`sealed_mem0.py`, 8-way concurrent, ~8.7 min/history),
+  then dual-judged with Qwen2.5-7B + Llama-3.1-8B (`s41r4j/dama-market-judge-mem0`).
+  - **Accuracy:** **60.11%** (Qwen 61.03%, Llama 59.19%, agreement 251/272 = 92.3%).
+  - **DAMA v1 minus Mem0:** **+17.65 pp** (`95% CI [+11.58, +23.53]`).
+    - `temporal-reasoning` (n=70): 77.1% vs 47.9% (**+29.3 pp**)
+    - `single-session-assistant` (n=36): 91.7% vs 69.4% (**+22.2 pp**)
+    - `multi-session` (n=109): 71.6% vs 56.4% (**+15.1 pp**)
+    - `single-session-user` (n=47): 92.6% vs 85.1% (**+7.4 pp**)
+    - `single-session-preference` (n=10): 30.0% vs 35.0% (-5.0 pp)
+  - **Tokens & retries:** mean 506.8, median 488, max 1,151 (0 trimmed, all ≤ 1,500);
+    bounded 2× writer retry recovered 65/70 length stops (5 failed).
+- **LightMem GPU parity (`s41r4j/dama-market-lightmem-parity` v2):**
+  Moving `LLMLingua-2` + `all-MiniLM-L6-v2` to T4 GPU (`--gpu-memory-utilization 0.83`,
+  `--max-model-len 12288`) passed **5/5** dev histories with **5/5 exact same parsed
+  answers**, 0 retries, and **1.49×** solo speedup (2,138 s → 1,432 s). Sealed
+  LightMem `0..60` (4-way concurrent) is now running on `anonymousus3r` (0 Colab CU).
+- **Graphiti JSON-collapse proof (`s41r4j/dama-market-graphiti-diag`):**
+  On 2 real sessions of `0a995998`, Graphiti under `json_schema` + `xgrammar`
+  (`disable_any_whitespace=True`) returned empty entity/edge arrays (`chars=25` /
+  `chars=12`) on all 4 calls, extracting **0 nodes/edges** (`packet_tokens=6`).
+  Without `disable_any_whitespace`, it hits 4,096-token runaway loops. Formally
+  excluded under Qwen3.5-9B with measured evidence.
