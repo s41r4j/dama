@@ -329,12 +329,12 @@ def main():
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "uv"], check=True, timeout=150)
     subprocess.run(["uv", "venv", "--python", "3.12", "env"], check=True, timeout=180)
     subprocess.run(["uv", "pip", "install", "-q", "--python", "env/bin/python", "vllm==0.32.0"], check=True, timeout=720)
-    # 0.83 utilization + 12288 max_model_len leaves ~2.5 GB VRAM/T4 for GPU LLMLingua-2 + MiniLM and ~0.9 GB KV cache
+    # 0.80 utilization + 12288 max_model_len leaves ~3.0 GB VRAM/T4 for 2 GPU workers and ~0.47 GB KV cache (>2x peak)
     cmd = [
         "env/bin/vllm", "serve", "Qwen/Qwen3.5-9B", "--served-model-name", "m",
         "--host", "127.0.0.1", "--port", "8011", "--dtype", "half",
         "--tensor-parallel-size", "2", "--max-model-len", "12288",
-        "--gpu-memory-utilization", "0.83", "--max-num-seqs", "16", "--seed", "0",
+        "--gpu-memory-utilization", "0.80", "--max-num-seqs", "16", "--seed", "0",
         "--disable-custom-all-reduce",
     ]
     server = subprocess.Popen(cmd, start_new_session=True, stdout=(OUT / "server.log").open("w"), stderr=subprocess.STDOUT)
@@ -426,10 +426,11 @@ if __name__ == "__main__":
     if mode == "missing":
         shard_name = sys.argv[3]
         limit = int(sys.argv[4]) if len(sys.argv) > 4 else 55
-        w = int(sys.argv[5]) if len(sys.argv) > 5 else 4
+        offset = int(sys.argv[5]) if len(sys.argv) > 5 else 0
+        w = int(sys.argv[6]) if len(sys.argv) > 6 else 4
         done_ids = {p.stem for p in HERE.glob("out_lightmem_s*/results/*.json")}
-        missing = [q for q in sealed_qids() if q not in done_ids][:limit]
-        assert missing, "All 272 LightMem sealed histories are already done!"
+        missing = [q for q in sealed_qids() if q not in done_ids][offset:offset + limit]
+        assert missing, "No missing LightMem sealed histories in requested slice!"
         print(stage(acct, "sealed", workers=w, shard_name=shard_name, custom_qids=missing))
     else:
         s = int(sys.argv[3]) if len(sys.argv) > 3 else 0
