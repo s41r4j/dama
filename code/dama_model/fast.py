@@ -696,8 +696,9 @@ class CudaIndex:
         starts = store._st[idx[nz]]
         counts = lengths[nz]
         buf = self.buffers.get(store)
-        if buf is None or len(buf) < int((starts + counts).max()):
-            n = store._n
+        needed = int((starts + counts).max())
+        if buf is None or len(buf) < needed:
+            n = max(store._n, needed)
             source = store._buf[:n]
             if source.nbytes > self.limit:
                 return store.maxsim(query, idx)

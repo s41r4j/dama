@@ -30,7 +30,8 @@ def sealed_qids() -> list[str]:
     return ids
 
 
-def stage(account: str, mode: str, start: int = 0, end: int = 5, workers: int = 4) -> Path:
+def stage(account: str, mode: str, start: int = 0, end: int = 5, workers: int = 4,
+          shard_name: str | None = None, custom_qids: list[str] | None = None) -> Path:
     assert account in ("s41r4j", "anonymousus3r"), f"Unauthorized account: {account}"
     assert mode in ("parity", "sealed")
     sys.path.insert(0, str(SRC))
@@ -53,11 +54,12 @@ def stage(account: str, mode: str, start: int = 0, end: int = 5, workers: int = 
         slug = f"{account}/dama-market-lightmem-parity"
         title = "DAMA Market LightMem Parity"
     else:
-        qids = sealed_qids()[start:end]
+        qids = list(custom_qids) if custom_qids is not None else sealed_qids()[start:end]
         assert qids
         dev_items = None
-        slug = f"{account}/dama-market-lightmem-{start}-{end}"
-        title = f"DAMA Market LightMem {start} {end}"
+        tag = shard_name or f"{start}-{end}"
+        slug = f"{account}/dama-market-lightmem-{tag}"
+        title = f"DAMA Market LightMem {tag.replace('-', ' ').upper()}"
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -127,6 +129,10 @@ from threading import Lock
 OUT = Path("/kaggle/working")
 RES = OUT / "results"
 BASE = "http://127.0.0.1:8011"
+
+
+def _lme_date_key(d: str) -> str:
+    return re.sub(r"\s*\([A-Za-z]+\)\s*", " ", d or "").strip()
 
 
 def parse_answer(text: str) -> str:
@@ -255,7 +261,9 @@ def run_one(qid: str, device: str, tag_suffix: str = ""):
         )
         RES.mkdir(parents=True, exist_ok=True)
         fname = f"{qid}{tag_suffix}.json"
-        (RES / fname).write_text(json.dumps(rec))
+        tmp = RES / f"{fname}.tmp"
+        tmp.write_text(json.dumps(rec))
+        tmp.replace(RES / fname)
     finally:
         obj.close(qid)
 
@@ -297,12 +305,17 @@ def main():
     else:
         wanted = set(cfg["qids"])
         raw_path = hf_hub_download("xiaowu0162/longmemeval-cleaned", "longmemeval_s_cleaned.json", repo_type="dataset")
+        found = 0
         for it in json.loads(Path(raw_path).read_text()):
             qid = it["question_id"]
             if qid not in wanted:
                 continue
             sessions = []
-            for sid, date, sess in zip(it["haystack_session_ids"], it["haystack_dates"], it["haystack_sessions"]):
+            ordered = sorted(
+                zip(it["haystack_dates"], it["haystack_session_ids"], it["haystack_sessions"]),
+                key=lambda x: _lme_date_key(x[0]),
+            )
+            for date, sid, sess in ordered:
                 turns = [dict(dia=f"{qid}:{sid}:{i}", speaker=t.get("role", "user"), text=(t.get("content") or "").strip())
                          for i, t in enumerate(sess) if (t.get("content") or "").strip()]
                 if turns:
@@ -310,6 +323,8 @@ def main():
             (items_dir / f"{qid}.json").write_text(
                 json.dumps(dict(qid=qid, question=it["question"].strip(), date=it.get("question_date") or "", sessions=sessions))
             )
+            found += 1
+        assert found == len(wanted), (found, len(wanted))
 
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "uv"], check=True, timeout=150)
     subprocess.run(["uv", "venv", "--python", "3.12", "env"], check=True, timeout=180)
@@ -359,6 +374,8 @@ def main():
             statuses = {}
             t_run = time.monotonic()
             hard_end = t_run + 37800
+            err_dir = OUT / "errors"
+            err_dir.mkdir(parents=True, exist_ok=True)
             slot = 0
             try:
                 while (queue or active) and time.monotonic() < hard_end:
@@ -366,22 +383,28 @@ def main():
                         q = queue.pop(0)
                         gpu_id = str(slot % 2)
                         slot += 1
-                        active[q] = subprocess.Popen(
+                        err_f = (err_dir / f"{q}.err").open("w")
+                        active[q] = (subprocess.Popen(
                             [sys.executable, __file__, q, "cuda:0", ""],
                             start_new_session=True,
                             env=dict(os.environ, CUDA_VISIBLE_DEVICES=gpu_id),
                             stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL,
-                        )
+                            stderr=err_f,
+                        ), err_f)
                     for q in list(active):
-                        rc = active[q].poll()
+                        p, ef = active[q]
+                        rc = p.poll()
                         if rc is not None:
+                            ef.close()
+                            if rc == 0:
+                                (err_dir / f"{q}.err").unlink(missing_ok=True)
                             statuses[q] = rc
                             del active[q]
                     time.sleep(3)
             finally:
-                for p in active.values():
+                for p, ef in active.values():
                     stop(p)
+                    ef.close()
             (OUT / "shard_summary.json").write_text(
                 json.dumps(dict(wall_seconds=round(time.monotonic() - t_run, 2),
                                 done=sum(v == 0 for v in statuses.values()),
@@ -400,7 +423,16 @@ if __name__ == "__main__":
 
 if __name__ == "__main__":
     acct, mode = sys.argv[1], sys.argv[2]
-    s = int(sys.argv[3]) if len(sys.argv) > 3 else 0
-    e = int(sys.argv[4]) if len(sys.argv) > 4 else 5
-    w = int(sys.argv[5]) if len(sys.argv) > 5 else 4
-    print(stage(acct, mode, s, e, w))
+    if mode == "missing":
+        shard_name = sys.argv[3]
+        limit = int(sys.argv[4]) if len(sys.argv) > 4 else 55
+        w = int(sys.argv[5]) if len(sys.argv) > 5 else 4
+        done_ids = {p.stem for p in HERE.glob("out_lightmem_s*/results/*.json")}
+        missing = [q for q in sealed_qids() if q not in done_ids][:limit]
+        assert missing, "All 272 LightMem sealed histories are already done!"
+        print(stage(acct, "sealed", workers=w, shard_name=shard_name, custom_qids=missing))
+    else:
+        s = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+        e = int(sys.argv[4]) if len(sys.argv) > 4 else 5
+        w = int(sys.argv[5]) if len(sys.argv) > 5 else 4
+        print(stage(acct, mode, s, e, w))

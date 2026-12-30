@@ -104,6 +104,10 @@ RES = OUT / "results"
 BASE = "http://127.0.0.1:8011"
 
 
+def _lme_date_key(d: str) -> str:
+    return re.sub(r"\s*\([A-Za-z]+\)\s*", " ", d or "").strip()
+
+
 def parse_answer(text: str) -> str:
     text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
     if "ANSWER:" in text:
@@ -247,12 +251,17 @@ def main():
     raw_path = hf_hub_download("xiaowu0162/longmemeval-cleaned", "longmemeval_s_cleaned.json", repo_type="dataset")
     items_dir = Path("items")
     items_dir.mkdir(exist_ok=True)
+    found = 0
     for it in json.loads(Path(raw_path).read_text()):
         qid = it["question_id"]
         if qid not in wanted:
             continue
         sessions = []
-        for sid, date, sess in zip(it["haystack_session_ids"], it["haystack_dates"], it["haystack_sessions"]):
+        ordered = sorted(
+            zip(it["haystack_dates"], it["haystack_session_ids"], it["haystack_sessions"]),
+            key=lambda x: _lme_date_key(x[0]),
+        )
+        for date, sid, sess in ordered:
             turns = [dict(dia=f"{qid}:{sid}:{i}", speaker=t.get("role", "user"), text=(t.get("content") or "").strip())
                      for i, t in enumerate(sess) if (t.get("content") or "").strip()]
             if turns:
@@ -260,6 +269,8 @@ def main():
         (items_dir / f"{qid}.json").write_text(
             json.dumps(dict(qid=qid, question=it["question"].strip(), date=it.get("question_date") or "", sessions=sessions))
         )
+        found += 1
+    assert found == len(wanted), (found, len(wanted))
 
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "uv"], check=True, timeout=150)
     subprocess.run(["uv", "venv", "--python", "3.12", "env"], check=True, timeout=180)

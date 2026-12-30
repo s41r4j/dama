@@ -824,6 +824,8 @@ class DamaMemory:
             if self._needs_build():
                 self._build()
             r = self._reader
+            if r is None:
+                return None
             if self._timeline_cache is None or self._timeline_cache[0] is not r or self._timeline_cache[1] != r.n:
                 index = TimelineIndex(self._turns, r.vectors)
                 # Rendering and counting every opening line here keeps that work out of the timed read.
@@ -840,6 +842,8 @@ class DamaMemory:
         from dama_model.timeline import topic
         t0 = time.perf_counter()
         index = self.prepare_timeline()
+        if index is None:
+            return None
         t1 = time.perf_counter()
         qv = np.asarray(self.encode_query([topic(question)])[0], dtype=np.float32)
         t2 = time.perf_counter()
@@ -921,7 +925,7 @@ class DamaMemory:
         pk = self.packet(question, style) if packet is None else packet
         if self.advice_mode in ("provenance", "provenance_context") and advice_request(question, style):
             with self._lock:
-                turns = [self._turn_by_id[d] for d in pk["ids"]]
+                turns = [self._turn_by_id[d] for d in pk["ids"] if d in self._turn_by_id]
             raw_plan = generate(plan_messages(question, turns), PLAN_TOKENS)
             source, status = grounded_source(raw_plan, turns)
             if source is None:

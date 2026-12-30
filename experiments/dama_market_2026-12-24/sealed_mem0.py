@@ -108,6 +108,10 @@ RES = OUT / "results"
 BASE = "http://127.0.0.1:8011"
 
 
+def _lme_date_key(d: str) -> str:
+    return re.sub(r"\s*\([A-Za-z]+\)\s*", " ", d or "").strip()
+
+
 def parse_answer(text: str) -> str:
     text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
     if "ANSWER:" in text:
@@ -260,7 +264,11 @@ def main():
         if qid not in wanted:
             continue
         sessions = []
-        for sid, date, sess in zip(it["haystack_session_ids"], it["haystack_dates"], it["haystack_sessions"]):
+        ordered = sorted(
+            zip(it["haystack_dates"], it["haystack_session_ids"], it["haystack_sessions"]),
+            key=lambda x: _lme_date_key(x[0]),
+        )
+        for date, sid, sess in ordered:
             turns = []
             for i, t in enumerate(sess):
                 txt = (t.get("content") or "").strip()

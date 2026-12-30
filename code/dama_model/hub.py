@@ -701,8 +701,13 @@ class DamaHub:
                 got = m._finish(rows, probs, win, ms, degraded=degraded, turns=turns_snap, style=style)[0]
                 if lexical:
                     got["degraded_reason"] = "lexical"
+                idx_src, cost_src = (
+                    (rows[0]["_orig_idx"], rows[0]["_orig_cost"])
+                    if (degraded and probs[0] is None and "_orig_idx" in rows[0])
+                    else (rows[0]["idx"], rows[0]["cost"])
+                )
                 if not lookup or lexical:
-                    candidates = (turns_snap[int(i)] for i in rows[0]["idx"])
+                    candidates = (turns_snap[int(i)] for i in idx_src)
                     by = {t["dia"]: t for t in candidates}
                 if lookup and not degraded:
                     start = time.perf_counter()
@@ -729,7 +734,7 @@ class DamaHub:
             else:
                 lines = [render(by[d], True) for d in got["ids"]]
                 text = PACKET_HEAD + "\n".join(lines)
-            costs = dict(zip(rows[0]["idx"], rows[0]["cost"]))
+            costs = dict(zip(idx_src, cost_src))
             tokens = sum(costs[by[d]["i"]] for d in got["ids"])
         else:
             text, tokens = render_packet_lines(by, got["ids"], question=question, prune_turns=pruning,
