@@ -1,0 +1,4101 @@
+{
+  "method": "lightmem",
+  "split_digest": "c85adf4db1a7fb8e",
+  "count": 272,
+  "shard_provenance": {
+    "out_lightmem_s0": {
+      "kept_from": "anonymousus3r/dama-market-lightmem-0-60 (filtered to 47 already-chronological histories; util=0.83)"
+    },
+    "out_lightmem_s1": {
+      "run": "anonymousus3r/dama-market-lightmem-s1 (commit be56b7e; _lme_date_key sorted; util=0.80)"
+    },
+    "out_lightmem_s2": {
+      "run": "s41r4j/dama-market-lightmem-s2 (commit be56b7e; _lme_date_key sorted; util=0.80)"
+    },
+    "out_lightmem_s3": {
+      "run": "anonymousus3r/dama-market-lightmem-s3 (commit e48c5d7; _lme_date_key sorted; <=2 workers/GPU; util=0.79)"
+    }
+  },
+  "files": [
+    {
+      "qid": "001be529",
+      "shard": "out_lightmem_s0",
+      "sha256": "6741743458eb3b85ca32a9a2151d92d993bae984297cbec5a165415181c61d31",
+      "input_tokens": 689,
+      "native_tokens": 689,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "00ca467f",
+      "shard": "out_lightmem_s0",
+      "sha256": "2e2b3d66d772ce0cf34faf4dc3025ddc43eac6ef9be3ac28fc5bfeadef2e0ea7",
+      "input_tokens": 691,
+      "native_tokens": 691,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "0100672e",
+      "shard": "out_lightmem_s0",
+      "sha256": "cff2893ff7bd2025c53bc27dce37bd4fac20bc7b625815ed059a28964e7d82b0",
+      "input_tokens": 690,
+      "native_tokens": 690,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 1,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "06f04340",
+      "shard": "out_lightmem_s0",
+      "sha256": "1a235afbc4604f82deccee1b690c6f77f13be78fff562090c8b1234ce90c45db",
+      "input_tokens": 745,
+      "native_tokens": 745,
+      "sessions": 55,
+      "done": 55,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "078150f1",
+      "shard": "out_lightmem_s1",
+      "sha256": "39636d2e1ddc6fcd7d8808c907646e120cc4afbd695609713733b23e39b10f78",
+      "input_tokens": 740,
+      "native_tokens": 740,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "07b6f563",
+      "shard": "out_lightmem_s0",
+      "sha256": "f067bbd14b3b9080087fbc34eb110d582d3c8f5184627245ec138b537c25709c",
+      "input_tokens": 742,
+      "native_tokens": 742,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "08f4fc43",
+      "shard": "out_lightmem_s1",
+      "sha256": "48fa849c85c47e011f4c48265951c62d36bf98fa2b2862e0ce290f86138a3f47",
+      "input_tokens": 804,
+      "native_tokens": 804,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "099778bb",
+      "shard": "out_lightmem_s0",
+      "sha256": "5c7fd72f7e5224eaeb9b593884eac7080c364b909af9eebefcda3436f559b034",
+      "input_tokens": 737,
+      "native_tokens": 737,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "09ba9854",
+      "shard": "out_lightmem_s0",
+      "sha256": "ce356acfc91cd2d5480e6df7076031dae2b834a8e43853b101fd5c4e02101d62",
+      "input_tokens": 701,
+      "native_tokens": 701,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "09ba9854_abs",
+      "shard": "out_lightmem_s0",
+      "sha256": "cfc2b37df2ad1c72663c755aef132247b46d36c6f9a492190aa6285bba117c9c",
+      "input_tokens": 755,
+      "native_tokens": 755,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "0ea62687",
+      "shard": "out_lightmem_s0",
+      "sha256": "241836652f99825accac49f1abc39f9f9fa39196cd4a4ede6505d44ce00ef82c",
+      "input_tokens": 731,
+      "native_tokens": 731,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "10d9b85a",
+      "shard": "out_lightmem_s0",
+      "sha256": "16f29f0cabc1fd37cc8955d3921003f81d3bcd33662d53753a67e5f816a1b989",
+      "input_tokens": 769,
+      "native_tokens": 769,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "118b2229",
+      "shard": "out_lightmem_s0",
+      "sha256": "d836232727bcb0ba32a2a0f0e8196f0ce1916c60ecaf15e3ef26bbe154f4543d",
+      "input_tokens": 690,
+      "native_tokens": 690,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "1192316e",
+      "shard": "out_lightmem_s0",
+      "sha256": "858f1b2e85a1db0080d4d09ebde576789b5ce979715cde430e0717bb14f472ca",
+      "input_tokens": 749,
+      "native_tokens": 749,
+      "sessions": 42,
+      "done": 42,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "129d1232",
+      "shard": "out_lightmem_s0",
+      "sha256": "433cd830a5a662c29c0e99f4fb577df8dd6b7616b3f35cfb515e5ec154c21ac1",
+      "input_tokens": 747,
+      "native_tokens": 747,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "15745da0",
+      "shard": "out_lightmem_s0",
+      "sha256": "03a6c96bd1227faa7deb3fba6538bce4aa819bff75da227b335d3f707009ac8f",
+      "input_tokens": 688,
+      "native_tokens": 688,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "15745da0_abs",
+      "shard": "out_lightmem_s0",
+      "sha256": "6995c5f9b687a4ef63f9c0d0e799a1e1888ba0106bbad1457c9a30bf61b63963",
+      "input_tokens": 726,
+      "native_tokens": 726,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "157a136e",
+      "shard": "out_lightmem_s0",
+      "sha256": "09f1cefd7d51a47d154e3e03841d3b0ef2f086e7d6c3f5e408a183f704d53610",
+      "input_tokens": 696,
+      "native_tokens": 696,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "16c90bf4",
+      "shard": "out_lightmem_s0",
+      "sha256": "749952d013c77f0ae6c7522e0ffbe125255adfbbf613b7561a1fc517e8dcb3d0",
+      "input_tokens": 672,
+      "native_tokens": 672,
+      "sessions": 55,
+      "done": 55,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "195a1a1b",
+      "shard": "out_lightmem_s0",
+      "sha256": "81ba6829e839cfca9a5b3f04d03be3342c100110334d999331c9edc862736fab",
+      "input_tokens": 710,
+      "native_tokens": 710,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "19b5f2b3",
+      "shard": "out_lightmem_s0",
+      "sha256": "f6c339ca2d5c5b5eb0ed36de619303d35d5f962fe657d88c96329c29c552896f",
+      "input_tokens": 678,
+      "native_tokens": 678,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "19b5f2b3_abs",
+      "shard": "out_lightmem_s1",
+      "sha256": "3a699cff8b8b927fab84b656c60c0a052a1d77d8e1a22ba991abca4155d5480b",
+      "input_tokens": 668,
+      "native_tokens": 668,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "1a1907b4",
+      "shard": "out_lightmem_s0",
+      "sha256": "bf56ab723e37057f24667356f1b5213afa0b3f679cd864577008f2b0c696254d",
+      "input_tokens": 742,
+      "native_tokens": 742,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "1a8a66a6",
+      "shard": "out_lightmem_s0",
+      "sha256": "0dce51ec397adbf5487041a58ae73c4a0b0e3e1454a7a5bea2ac8ee6e157c3a1",
+      "input_tokens": 688,
+      "native_tokens": 688,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "1b9b7252",
+      "shard": "out_lightmem_s0",
+      "sha256": "0eeacad4bf886672c775d8d00f45f339cf122409edb2dad6c11892ad7644ca2d",
+      "input_tokens": 710,
+      "native_tokens": 710,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "1c549ce4",
+      "shard": "out_lightmem_s0",
+      "sha256": "65fcb420e00ff90cf5c0a7132e2da2379b604e059a374fe41a50d7733cfef081",
+      "input_tokens": 776,
+      "native_tokens": 776,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "1da05512",
+      "shard": "out_lightmem_s0",
+      "sha256": "18501b60c857019fad1cd476d194c352712ad2170a463f0435782c5c3959ba72",
+      "input_tokens": 726,
+      "native_tokens": 726,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "1de5cff2",
+      "shard": "out_lightmem_s0",
+      "sha256": "9ddfbb2f50b630731539b956d29f9f5b6d89318915b11270b028d33261088fa6",
+      "input_tokens": 792,
+      "native_tokens": 792,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "1f2b8d4f",
+      "shard": "out_lightmem_s0",
+      "sha256": "af3ed11372c3fee12d7eaeff070ad05f5354a2f4daf77af64417c8f35a98e599",
+      "input_tokens": 712,
+      "native_tokens": 712,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "1faac195",
+      "shard": "out_lightmem_s0",
+      "sha256": "f1ed3ba12a81136630d53d6c91ed79df8e088262cfb96895675041138e4fb8da",
+      "input_tokens": 655,
+      "native_tokens": 655,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "21d02d0d",
+      "shard": "out_lightmem_s0",
+      "sha256": "e0a1ced124000bb91ef0c86f5d1c6ff814dfc30a9a500a515c1ccdd7a86ce20d",
+      "input_tokens": 695,
+      "native_tokens": 695,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "2318644b",
+      "shard": "out_lightmem_s1",
+      "sha256": "923fa99050d36e9928ae94180ab59e71ad3514c8579dd228d7f1702543d61204",
+      "input_tokens": 690,
+      "native_tokens": 690,
+      "sessions": 41,
+      "done": 41,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "2788b940",
+      "shard": "out_lightmem_s0",
+      "sha256": "c97c516268cdc6e0a867c28f61bb778e7d5e689a0f717ff1db5facc5924f0319",
+      "input_tokens": 726,
+      "native_tokens": 726,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "28bcfaac",
+      "shard": "out_lightmem_s0",
+      "sha256": "788eb029e522004584259ee6817676690bd78ccd927382cc0544c69bdcf0df59",
+      "input_tokens": 719,
+      "native_tokens": 719,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "28dc39ac",
+      "shard": "out_lightmem_s1",
+      "sha256": "bdf525eca2b6740e947842638cf354e9656cf35ad0ab12c4b36028939bd67d6f",
+      "input_tokens": 708,
+      "native_tokens": 708,
+      "sessions": 38,
+      "done": 38,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "2a1811e2",
+      "shard": "out_lightmem_s1",
+      "sha256": "bf88978b0b753482b37a677a4a8fa4068d41fe1c5f31b120cd8e8be93257e9bf",
+      "input_tokens": 714,
+      "native_tokens": 714,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "2b8f3739",
+      "shard": "out_lightmem_s0",
+      "sha256": "ddd562b6fb0328211955240c3e2b41707fc9de81b6650e92832ff4e08e657f87",
+      "input_tokens": 785,
+      "native_tokens": 785,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "2bf43736",
+      "shard": "out_lightmem_s0",
+      "sha256": "798421bbd125ad8fce7d9449041662040a27f9f209a20f3bf1012a59a85a5368",
+      "input_tokens": 726,
+      "native_tokens": 726,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "2c63a862",
+      "shard": "out_lightmem_s1",
+      "sha256": "1d1a01b457ddb9011222767b6b5688b6c5c528a18b81857f35d776cd7a9acf99",
+      "input_tokens": 696,
+      "native_tokens": 696,
+      "sessions": 54,
+      "done": 54,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "2ce6a0f2",
+      "shard": "out_lightmem_s0",
+      "sha256": "adc8c40ecba35f08b3190ae8092699467af897ae8e2c697a16e97c2627d64543",
+      "input_tokens": 753,
+      "native_tokens": 753,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "2e6d26dc",
+      "shard": "out_lightmem_s1",
+      "sha256": "d373f34cbfeb9b906e52f5be9cee462d4b9379171c6aa0b0704c4f06dd488168",
+      "input_tokens": 725,
+      "native_tokens": 725,
+      "sessions": 54,
+      "done": 54,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "2ebe6c90",
+      "shard": "out_lightmem_s1",
+      "sha256": "d904dce0825a3064628bb4ea28b3bc090cecb13fe3abc6ad27401a5113c37106",
+      "input_tokens": 808,
+      "native_tokens": 808,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "2ebe6c92",
+      "shard": "out_lightmem_s1",
+      "sha256": "bfbdc50fc5d015b384946886928bd801ac491a55ec7e7694b51bfaf084230e15",
+      "input_tokens": 691,
+      "native_tokens": 691,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "311778f1",
+      "shard": "out_lightmem_s1",
+      "sha256": "172fc8f44d46795a85d75e3ac20a8c20326952272219a7d5c770d43d618d3ec5",
+      "input_tokens": 670,
+      "native_tokens": 670,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "3249768e",
+      "shard": "out_lightmem_s0",
+      "sha256": "acdc1462ff70ea755b45ea7afe47de0687eb6d87cac68406a6c9ab777fdf0d77",
+      "input_tokens": 749,
+      "native_tokens": 749,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "36580ce8",
+      "shard": "out_lightmem_s0",
+      "sha256": "ee0dc18ba8e5d23089cb166ed8c92feffc6ac5c4d447321899281c3ded798c47",
+      "input_tokens": 746,
+      "native_tokens": 746,
+      "sessions": 55,
+      "done": 55,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "36b9f61e",
+      "shard": "out_lightmem_s0",
+      "sha256": "32ae0eb396010444813832c12268530ab534a58d03aad987a8dba01b2f8278e1",
+      "input_tokens": 702,
+      "native_tokens": 702,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "370a8ff4",
+      "shard": "out_lightmem_s1",
+      "sha256": "43b54494164619a707061cbb7b366cf9a1bdd9a9a30b7071c316a4124615e1a7",
+      "input_tokens": 704,
+      "native_tokens": 704,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "37d43f65",
+      "shard": "out_lightmem_s0",
+      "sha256": "88e28d34fb62c02ed14070d270fb18071ecc41cbf6979c5694859ce17062c175",
+      "input_tokens": 727,
+      "native_tokens": 727,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "37f165cf",
+      "shard": "out_lightmem_s0",
+      "sha256": "80894492ce5e211859efd1d81491eb924402a73062b8e101bd6f747fbaed9f6e",
+      "input_tokens": 698,
+      "native_tokens": 698,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "38146c39",
+      "shard": "out_lightmem_s1",
+      "sha256": "71556953805dcc5a14656bb7d0da6902ef1e92292d3875984b1718e396f02670",
+      "input_tokens": 796,
+      "native_tokens": 796,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "3a704032",
+      "shard": "out_lightmem_s0",
+      "sha256": "597101329d8ace41ce000cffd5e64430f1f70654e4ea41c5c7cbd9477d148f83",
+      "input_tokens": 724,
+      "native_tokens": 724,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "3c1045c8",
+      "shard": "out_lightmem_s0",
+      "sha256": "706f9f587be9fa97f309af9eb0c72bfaf151c094d5eeb0771f28391f6c607b20",
+      "input_tokens": 719,
+      "native_tokens": 719,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "3d86fd0a",
+      "shard": "out_lightmem_s0",
+      "sha256": "3f689b08da92b560cd3f5c2f356d7c529200ba98b74d565d8469db72f1216847",
+      "input_tokens": 698,
+      "native_tokens": 698,
+      "sessions": 55,
+      "done": 55,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "3e321797",
+      "shard": "out_lightmem_s0",
+      "sha256": "98206b4be90102d8292177708132f64b816524a71d8bdab27d51b9d74bfc4a6e",
+      "input_tokens": 802,
+      "native_tokens": 802,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "3f1e9474",
+      "shard": "out_lightmem_s0",
+      "sha256": "f828d09f12aa4c96b953ca16953a9f612b052465ec92c3f74d345a8a69b83c02",
+      "input_tokens": 728,
+      "native_tokens": 728,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "3fe836c9",
+      "shard": "out_lightmem_s0",
+      "sha256": "53c6ab0ce3b6bbbe7747778c7fee56d09c4f6943efb4c3757ad133137f9adf98",
+      "input_tokens": 724,
+      "native_tokens": 724,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "4388e9dd",
+      "shard": "out_lightmem_s0",
+      "sha256": "d612ab71dbb59cb4439c5a139318ded7d524ec3ae8e906dec7bdfcef3e29348d",
+      "input_tokens": 705,
+      "native_tokens": 705,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "46a3abf7",
+      "shard": "out_lightmem_s0",
+      "sha256": "497b6f3ac2007a2124594720a49dea11727d6030fed4dc6c46642b0d9ffd24c0",
+      "input_tokens": 721,
+      "native_tokens": 721,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "488d3006",
+      "shard": "out_lightmem_s0",
+      "sha256": "91d3d99e40e29d2636cc6b184a20a344d4ac73710e2cc353050b536a2ef96fcd",
+      "input_tokens": 826,
+      "native_tokens": 826,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "4adc0475",
+      "shard": "out_lightmem_s1",
+      "sha256": "6d2b533d48ecd0920aa80d305cb78054b5f795f740e9a0d22104a15045a676ec",
+      "input_tokens": 697,
+      "native_tokens": 697,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "4bc144e2",
+      "shard": "out_lightmem_s3",
+      "sha256": "1b6c7c6f57f0c7df208e3ee6cfc332ced9dad6a916e097b58ab0e7b37ae825fa",
+      "input_tokens": 702,
+      "native_tokens": 702,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "4dfccbf7",
+      "shard": "out_lightmem_s1",
+      "sha256": "777e05dde8f2bd0451a7c96690f5db8fddf9ad0ea3ae5169eee672cf60f7f022",
+      "input_tokens": 699,
+      "native_tokens": 699,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "4f54b7c9",
+      "shard": "out_lightmem_s1",
+      "sha256": "1785a4328defbc0bdbf54ec07bb98833f26521fe086ee590e30021134a0b4520",
+      "input_tokens": 769,
+      "native_tokens": 769,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "5025383b",
+      "shard": "out_lightmem_s1",
+      "sha256": "ed9cd60635bcaaaf21f4dba890ed8ed54859c2a43347ac78ab8eb95fae91ec39",
+      "input_tokens": 641,
+      "native_tokens": 641,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 2,
+        "retry_recovered": 0,
+        "retry_failed": 2
+      }
+    },
+    {
+      "qid": "51a45a95",
+      "shard": "out_lightmem_s1",
+      "sha256": "fe41313793b4c47a57bf196894be561c0a0b94a5e1bea2ff0d7596a3140736c2",
+      "input_tokens": 681,
+      "native_tokens": 681,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "51b23612",
+      "shard": "out_lightmem_s1",
+      "sha256": "1937dd01de21dcf9f74184b6e2fd789a6ea2cc43ea135b3d70435059f5578b12",
+      "input_tokens": 813,
+      "native_tokens": 813,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "51c32626",
+      "shard": "out_lightmem_s1",
+      "sha256": "afbe84675850289bee3786b4b65b92d835de7bae0c0217ae321413385229efe6",
+      "input_tokens": 676,
+      "native_tokens": 676,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "545bd2b5",
+      "shard": "out_lightmem_s1",
+      "sha256": "9ec2fedb274d411efcb8e36756566e6b673ab8809457f2382c1ead88824714fd",
+      "input_tokens": 788,
+      "native_tokens": 788,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "55241a1f",
+      "shard": "out_lightmem_s1",
+      "sha256": "78dbf014790959863c0fc7db8ed7eddc1bb9a4fb2076315dfa71e5156e4381d6",
+      "input_tokens": 662,
+      "native_tokens": 662,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "561fabcd",
+      "shard": "out_lightmem_s1",
+      "sha256": "ef22774a92d6e9c11c4f1bb8f27ebe976726726e77aebc66bdd4fc6c58e912c2",
+      "input_tokens": 826,
+      "native_tokens": 826,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "577d4d32",
+      "shard": "out_lightmem_s1",
+      "sha256": "af7e55829732babd5606225afbc56fac683aea09605f1ede987225c20c587ecc",
+      "input_tokens": 679,
+      "native_tokens": 679,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "5809eb10",
+      "shard": "out_lightmem_s1",
+      "sha256": "d9ff6ae679a5311641dcfe0f830644d47c714da9ae1554b994763447d557cfce",
+      "input_tokens": 709,
+      "native_tokens": 709,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "58470ed2",
+      "shard": "out_lightmem_s1",
+      "sha256": "0f5efe2de0936837782fd0b7884301b820630da894249ffbb43f3becffd87fe0",
+      "input_tokens": 767,
+      "native_tokens": 767,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "58bf7951",
+      "shard": "out_lightmem_s1",
+      "sha256": "4e3792cb89893912634643dc2ae4aed551de611d5600f513ca0292a5c8140441",
+      "input_tokens": 726,
+      "native_tokens": 726,
+      "sessions": 57,
+      "done": 57,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "58ef2f1c",
+      "shard": "out_lightmem_s1",
+      "sha256": "19ee1c41030e4371e4ad8aa79e24f5ce0fbe14d888d5b83f704367c94e2c6a18",
+      "input_tokens": 768,
+      "native_tokens": 768,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "5a7937c8",
+      "shard": "out_lightmem_s1",
+      "sha256": "f39338f99c2e2e7f9b1a15097d28dfabc984fe5d8ddaef270cd1ff9242b334ac",
+      "input_tokens": 766,
+      "native_tokens": 766,
+      "sessions": 42,
+      "done": 42,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "5e1b23de",
+      "shard": "out_lightmem_s1",
+      "sha256": "8473be72cf757f67f31b40f5e93774198b31d0b695fbd12c3e19ab3d6a657445",
+      "input_tokens": 653,
+      "native_tokens": 653,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "60036106",
+      "shard": "out_lightmem_s1",
+      "sha256": "fa965331a769dc456821861af4d7b7db8dd60becafcce954c3eb26cca7a035af",
+      "input_tokens": 681,
+      "native_tokens": 681,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "60472f9c",
+      "shard": "out_lightmem_s1",
+      "sha256": "81a39667b106baa4192cf7f9a03195a183288bfdcd8a4f94ca3a8e56ddfe4e7a",
+      "input_tokens": 759,
+      "native_tokens": 759,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "60d45044",
+      "shard": "out_lightmem_s1",
+      "sha256": "291d116c33da56d52a8d7a8bfe226fc67bc389e0a514a24293870f91f1fd812b",
+      "input_tokens": 673,
+      "native_tokens": 673,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "61f8c8f8",
+      "shard": "out_lightmem_s1",
+      "sha256": "6fd4d5b09d359751bb2fd5dab671daadc8fa0f4bab9c74053584cf0125e5000f",
+      "input_tokens": 792,
+      "native_tokens": 792,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "6456829e",
+      "shard": "out_lightmem_s1",
+      "sha256": "5271a686a1d5cc5421467f5da5f52447a4bcf61a8acfff89acffccadf5e6fdea",
+      "input_tokens": 736,
+      "native_tokens": 736,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "6456829e_abs",
+      "shard": "out_lightmem_s1",
+      "sha256": "8b58e7e25c60d3806b23dcd606cd7bc38de5ed79ebf0aa389fe9b610e3dbb6c6",
+      "input_tokens": 702,
+      "native_tokens": 702,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "65240037",
+      "shard": "out_lightmem_s1",
+      "sha256": "e196733282b6d16f384495c1ec1481122cd2103e1da9adcb2c2fdabc6aff119b",
+      "input_tokens": 816,
+      "native_tokens": 816,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "6613b389",
+      "shard": "out_lightmem_s3",
+      "sha256": "73b076e203b243f8526508bd77c6fd7d2259417a66462ecb9657c64230492318",
+      "input_tokens": 751,
+      "native_tokens": 751,
+      "sessions": 41,
+      "done": 41,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "67e0d0f2",
+      "shard": "out_lightmem_s1",
+      "sha256": "4196fa1d791a963f01a13db91697a520fe553d322b903ceb8b991acc5701c3ac",
+      "input_tokens": 712,
+      "native_tokens": 712,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "681a1674",
+      "shard": "out_lightmem_s1",
+      "sha256": "8a0011b71e3e28d29bcee2550944f6df27daef68b59652744453c4e6d9c6f7e8",
+      "input_tokens": 815,
+      "native_tokens": 815,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "6ade9755",
+      "shard": "out_lightmem_s1",
+      "sha256": "b8de056742ea9f56a8819b2700a932a42e61608b1026444d356727d5df50dfaa",
+      "input_tokens": 733,
+      "native_tokens": 733,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "6b168ec8",
+      "shard": "out_lightmem_s1",
+      "sha256": "9678be5ed354c7b1ebaf6954bb43c3a2bf3cc688a87e017a4d80595a762bf7b9",
+      "input_tokens": 707,
+      "native_tokens": 707,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "6c49646a",
+      "shard": "out_lightmem_s1",
+      "sha256": "cd651f7d2936570fca2b1bf692172167d3a730e5f0bdb5c02d3da1ce802a9df1",
+      "input_tokens": 699,
+      "native_tokens": 699,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "6cb6f249",
+      "shard": "out_lightmem_s1",
+      "sha256": "fa8ec8280720f35016ad1d601b0d4f5245282d4660ed880f300b4cdecf9fd0bb",
+      "input_tokens": 813,
+      "native_tokens": 813,
+      "sessions": 41,
+      "done": 41,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "6d550036",
+      "shard": "out_lightmem_s1",
+      "sha256": "a1186468133b8ea06c8da114614b308c555c78b5bb1e84b703b3d6b2dbb0d82e",
+      "input_tokens": 732,
+      "native_tokens": 732,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "6e984301",
+      "shard": "out_lightmem_s1",
+      "sha256": "a8eb32cf9919258f122113b00c9e9a1963ef63ad98290397609b1e71c4720d02",
+      "input_tokens": 699,
+      "native_tokens": 699,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "6e984302",
+      "shard": "out_lightmem_s1",
+      "sha256": "9d9e8d5684a348b066b89bd280811c3d2f3a9e4f9843d8b3dacc55ab8d9560bf",
+      "input_tokens": 677,
+      "native_tokens": 677,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "6f9b354f",
+      "shard": "out_lightmem_s1",
+      "sha256": "d4ea692c3e39e823d115a487713313051629a442f77dedbe1ece9eaa01f875bc",
+      "input_tokens": 705,
+      "native_tokens": 705,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "7024f17c",
+      "shard": "out_lightmem_s1",
+      "sha256": "522ff8fa647c7d81cfbdd352d1dc7357849932e3d238b4232a50d1e3458b2376",
+      "input_tokens": 714,
+      "native_tokens": 714,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "70b3e69b",
+      "shard": "out_lightmem_s1",
+      "sha256": "6478104b638225bafff336185648c04a0f6e6f506b171dc4d339594ebe8a8883",
+      "input_tokens": 741,
+      "native_tokens": 741,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "7161e7e2",
+      "shard": "out_lightmem_s1",
+      "sha256": "3737240e8b670dbf69482c1815d11e37ef22042f0014721d2d8d10de3bacbe6c",
+      "input_tokens": 695,
+      "native_tokens": 695,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "720133ac",
+      "shard": "out_lightmem_s1",
+      "sha256": "989f655e36510e06878b39f4f462136edee57ad3b6895b8dcd5f6c18b8a23f04",
+      "input_tokens": 713,
+      "native_tokens": 713,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "726462e0",
+      "shard": "out_lightmem_s1",
+      "sha256": "0a56938bd4808e9292bb32ddcdfd5a652d811f43f6034c791c90e6eac06bc0b8",
+      "input_tokens": 703,
+      "native_tokens": 703,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "73d42213",
+      "shard": "out_lightmem_s1",
+      "sha256": "edc730f8d4229bd928edf65028ff54daa6199b5e8805b2620dde3bd0a7aaa807",
+      "input_tokens": 680,
+      "native_tokens": 680,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "7405e8b1",
+      "shard": "out_lightmem_s1",
+      "sha256": "23ade46f8d8ad96e62cdf4a75c829c70fc56f2092e1ae293757df6f92b2abed2",
+      "input_tokens": 677,
+      "native_tokens": 677,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "7527f7e2",
+      "shard": "out_lightmem_s1",
+      "sha256": "704d4bb078eaa0e4149ff5716b82625c3ea42266221b7b4b7c2d1fc805cc57c7",
+      "input_tokens": 739,
+      "native_tokens": 739,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "75499fd8",
+      "shard": "out_lightmem_s1",
+      "sha256": "6e83c4e66d9a8b5dda775a2426c924f7e8f198977e36f0620013de0a0453815f",
+      "input_tokens": 693,
+      "native_tokens": 693,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "76d63226",
+      "shard": "out_lightmem_s1",
+      "sha256": "609cbcdfb388943c56632cefede5d63bdf7c70268561904e4b77a24375011761",
+      "input_tokens": 830,
+      "native_tokens": 830,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 1,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "778164c6",
+      "shard": "out_lightmem_s1",
+      "sha256": "708955fb023e78bee7ec19e9ad31d94d5147a288e1a69069738acb338829f612",
+      "input_tokens": 655,
+      "native_tokens": 655,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "7a8d0b71",
+      "shard": "out_lightmem_s1",
+      "sha256": "bb76a6af6ba708ce2dd8390d4ef000eec8ec68c2d080a68788db05e3bd89f69e",
+      "input_tokens": 730,
+      "native_tokens": 730,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "7e00a6cb",
+      "shard": "out_lightmem_s1",
+      "sha256": "dc5d1984a2d66ab0f893ca9e3e1fd4089edad4297a9fa6ae67badf28e7f79241",
+      "input_tokens": 691,
+      "native_tokens": 691,
+      "sessions": 62,
+      "done": 62,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 2,
+        "retry_recovered": 1,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "8077ef71",
+      "shard": "out_lightmem_s1",
+      "sha256": "24af7c83c8ae9dfc2633100e508058eeee084659ae9da688ea0edd6a3d032875",
+      "input_tokens": 689,
+      "native_tokens": 689,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "81507db6",
+      "shard": "out_lightmem_s1",
+      "sha256": "f7b73365ae6ba12cc160912e5458a83b330b25d747ce61a99be98cad79848ce9",
+      "input_tokens": 721,
+      "native_tokens": 721,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8464fc84",
+      "shard": "out_lightmem_s1",
+      "sha256": "563d58a1ba31e65b374583db1ff005d95d2fc61a37f28130681b54259346fa92",
+      "input_tokens": 694,
+      "native_tokens": 694,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8550ddae",
+      "shard": "out_lightmem_s1",
+      "sha256": "bfaf8612217521a60fabd8f1ce7ebfe699574f3ecbeea2279d0743b4cfb68ad6",
+      "input_tokens": 726,
+      "native_tokens": 726,
+      "sessions": 42,
+      "done": 42,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "85fa3a3f",
+      "shard": "out_lightmem_s1",
+      "sha256": "4393859ea738e0c87e54a8815a5b4a202bd7fb7a7e4a91bdfc0a4c813c9a6194",
+      "input_tokens": 731,
+      "native_tokens": 731,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "86f00804",
+      "shard": "out_lightmem_s1",
+      "sha256": "ad8be5df2e033080390277f7f4a3b5e41700a72151041d34e38ea11380d1b4f6",
+      "input_tokens": 720,
+      "native_tokens": 720,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8752c811",
+      "shard": "out_lightmem_s1",
+      "sha256": "27dbb1a1f2f90e55631d315da5e9b42c73d0c94222b71edc33b82f372dedec7c",
+      "input_tokens": 696,
+      "native_tokens": 696,
+      "sessions": 56,
+      "done": 56,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "87f22b4a",
+      "shard": "out_lightmem_s1",
+      "sha256": "8eee98f4e06fc6c9ae6b9eda6e9be224f762adaa50d2cfc73d6c398af8489593",
+      "input_tokens": 684,
+      "native_tokens": 684,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "88432d0a",
+      "shard": "out_lightmem_s1",
+      "sha256": "f11ac665d8521b81cd6f54b2939bc9aa2b99f29ca04c8f1544f888ceeff2bc74",
+      "input_tokens": 673,
+      "native_tokens": 673,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "88432d0a_abs",
+      "shard": "out_lightmem_s1",
+      "sha256": "6da29f464d0a954637d4973283400262868934347e88c1453acf5375c9ec2963",
+      "input_tokens": 690,
+      "native_tokens": 690,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8979f9ec",
+      "shard": "out_lightmem_s1",
+      "sha256": "76da0764f8a2177088dc39cf146b8fe3b53d35822f45a08e4a1321cd93ebb8e8",
+      "input_tokens": 719,
+      "native_tokens": 719,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8a137a7f",
+      "shard": "out_lightmem_s1",
+      "sha256": "8414a7c770e6f8ca53ca6210d78b2545633cf82de31910e2566aa5e0c2db8a14",
+      "input_tokens": 663,
+      "native_tokens": 663,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8aef76bc",
+      "shard": "out_lightmem_s1",
+      "sha256": "d29c7880f1995d4bef7aa35b36ea162da607c78004e07f0c727325bd342976d7",
+      "input_tokens": 699,
+      "native_tokens": 699,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8b9d4367",
+      "shard": "out_lightmem_s1",
+      "sha256": "f5e43f9f79077d9cca50af1ec09dbd167496c8027316f7eda2f045fc85934d83",
+      "input_tokens": 747,
+      "native_tokens": 747,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8c18457d",
+      "shard": "out_lightmem_s1",
+      "sha256": "fd289b822564fb1e4e728f1f008e439cc09926930e56fb45ced418b6dfe3a270",
+      "input_tokens": 760,
+      "native_tokens": 760,
+      "sessions": 41,
+      "done": 41,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 1,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8cf4d046",
+      "shard": "out_lightmem_s1",
+      "sha256": "d22a046cb8657b0c3e53bcb936f263b1c076ed7830d63db4f9d57a50836af864",
+      "input_tokens": 673,
+      "native_tokens": 673,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8cf51dda",
+      "shard": "out_lightmem_s1",
+      "sha256": "84e53a1d3933b99d54d00e6dbce18d6d4159a690c9df3a703c4e9d7049f333c0",
+      "input_tokens": 765,
+      "native_tokens": 765,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8e91e7d9",
+      "shard": "out_lightmem_s1",
+      "sha256": "82b19225c7acd7f02dcc5068b5c51e0ab9ae924b4aa53645ed13dbf5e5f6e367",
+      "input_tokens": 741,
+      "native_tokens": 741,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "8ebdbe50",
+      "shard": "out_lightmem_s1",
+      "sha256": "382d19e358d6027f680d7397618bd74df05faeb919effc45d3f195454ff32a18",
+      "input_tokens": 662,
+      "native_tokens": 662,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "91b15a6e",
+      "shard": "out_lightmem_s1",
+      "sha256": "5dca433d3ffca175f37bf31d88826891ffb0bf1e3542d65dc39aab0f68150d6f",
+      "input_tokens": 795,
+      "native_tokens": 795,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "94f70d80",
+      "shard": "out_lightmem_s1",
+      "sha256": "3db5e4ba80f5d1e199bab2db9f0be1a42db8d7702249a7d19f39e0f776523c59",
+      "input_tokens": 711,
+      "native_tokens": 711,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "95228167",
+      "shard": "out_lightmem_s1",
+      "sha256": "58123ca6ad70ec89d458e948c9b4d3450b206390bf65f972ab1a0aabad6edf7d",
+      "input_tokens": 759,
+      "native_tokens": 759,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "95bcc1c8",
+      "shard": "out_lightmem_s1",
+      "sha256": "76a8eb3f2d6164cb1d0ded63b2fa92dd30068acc0432bd5ab8afae832253c95e",
+      "input_tokens": 718,
+      "native_tokens": 718,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "9a707b81",
+      "shard": "out_lightmem_s1",
+      "sha256": "05d04555cdcb0d6f65c52be45c719f588df2ba294c91f1a3aa960f52442711a2",
+      "input_tokens": 682,
+      "native_tokens": 682,
+      "sessions": 54,
+      "done": 54,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "9a707b82",
+      "shard": "out_lightmem_s1",
+      "sha256": "c6cfc865918b6077dd3e350ed535053bb1cd9b83d1ddf3dfce254ed2aff6662e",
+      "input_tokens": 640,
+      "native_tokens": 640,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "9aaed6a3",
+      "shard": "out_lightmem_s1",
+      "sha256": "7a4e77d8ba000c963f7b47c8db60fd2684b67be7813674a1765a5a50441b7dac",
+      "input_tokens": 699,
+      "native_tokens": 699,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "9ee3ecd6",
+      "shard": "out_lightmem_s1",
+      "sha256": "c951314cae28557b24b3be6004eb0312cce394321398a67c09084c9794032ca8",
+      "input_tokens": 718,
+      "native_tokens": 718,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "a08a253f",
+      "shard": "out_lightmem_s1",
+      "sha256": "79cf6a174ee746331e63b20b08e35c500fd89eab8c01e9d05e3aae4b7f731009",
+      "input_tokens": 652,
+      "native_tokens": 652,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "a11281a2",
+      "shard": "out_lightmem_s1",
+      "sha256": "ee838f1238f3f94dbb3486586d4f34c8517b0c60fc5e47cff595e4dce0c2a965",
+      "input_tokens": 702,
+      "native_tokens": 702,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "a1cc6108",
+      "shard": "out_lightmem_s1",
+      "sha256": "ca8125591e91bb9d3790905579d39e7d0c569e5e928953658c518961e218a155",
+      "input_tokens": 660,
+      "native_tokens": 660,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "a3332713",
+      "shard": "out_lightmem_s1",
+      "sha256": "e003cfdd413bf54651a40e285a3a2b730972b4e7f9f14a31fe8b7eed2f063e08",
+      "input_tokens": 768,
+      "native_tokens": 768,
+      "sessions": 42,
+      "done": 42,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "a346bb18",
+      "shard": "out_lightmem_s1",
+      "sha256": "b23d69fd34c41175bfb61820c6eb363a6a8dddc12becf5fcbe4df7370271c7e1",
+      "input_tokens": 725,
+      "native_tokens": 725,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "a4996e51",
+      "shard": "out_lightmem_s1",
+      "sha256": "f1fa23b471a7119c3abb15920102a46f5eb5a579e7248ec62bdfc58437222ae1",
+      "input_tokens": 685,
+      "native_tokens": 685,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "a82c026e",
+      "shard": "out_lightmem_s2",
+      "sha256": "f9d02439f6118a17477446e05b1230b2c7dd88cc6d8a8c033d8dd0469bfd2e09",
+      "input_tokens": 686,
+      "native_tokens": 686,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "a96c20ee",
+      "shard": "out_lightmem_s2",
+      "sha256": "d0de2493e586cf23c002bb7ed8d226018e19e3a361f2bbad6d60da9b2b2fd0f7",
+      "input_tokens": 762,
+      "native_tokens": 762,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "a96c20ee_abs",
+      "shard": "out_lightmem_s2",
+      "sha256": "58f4b479a723c750a32f22c80d4aa53aff4f211cfdb6a65d15fa2822cb946617",
+      "input_tokens": 749,
+      "native_tokens": 749,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "aae3761f",
+      "shard": "out_lightmem_s2",
+      "sha256": "26ae7b229cf09bb8732487b8e28b9abd6aaa0fb7b30f1d84c744ac1acf6d3798",
+      "input_tokens": 688,
+      "native_tokens": 688,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "ac031881",
+      "shard": "out_lightmem_s2",
+      "sha256": "78821337809091eb0a592a2d6140aaf117e4bfd81a4b72036207300610308bda",
+      "input_tokens": 679,
+      "native_tokens": 679,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "ad7109d1",
+      "shard": "out_lightmem_s2",
+      "sha256": "570072b9a37681c4ad479f41736dea23d725ad6f7ea8f16ec80e4bef62f4b532",
+      "input_tokens": 694,
+      "native_tokens": 694,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "af8d2e46",
+      "shard": "out_lightmem_s2",
+      "sha256": "d75932408ee7b6d28d1376d7eb7de79a4216b161c2d70d20d54c9b84f8d8c342",
+      "input_tokens": 696,
+      "native_tokens": 696,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "b0479f84",
+      "shard": "out_lightmem_s2",
+      "sha256": "febec5014619b59c5916c80e9908618281e1175532252dd98ba1cc1fcf7c35c1",
+      "input_tokens": 713,
+      "native_tokens": 713,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "b3c15d39",
+      "shard": "out_lightmem_s2",
+      "sha256": "fec72a400f864350ce8562833477ad88f51f931d6d86009604444ff2be79be13",
+      "input_tokens": 703,
+      "native_tokens": 703,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "b46e15ed",
+      "shard": "out_lightmem_s2",
+      "sha256": "7e113d1d525c8140f914de3fac8b614005328b7dcfaa601cd04aee115bb2aaf3",
+      "input_tokens": 730,
+      "native_tokens": 730,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "b5ef892d",
+      "shard": "out_lightmem_s2",
+      "sha256": "54e734de6c674c3b6275f33441957668de9bc954ecdee3069e4fdcf38bc69f95",
+      "input_tokens": 745,
+      "native_tokens": 745,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 1,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "b6025781",
+      "shard": "out_lightmem_s2",
+      "sha256": "8f82631f38f88ca409f462d92e0f190b3737495d2d6ee315a5a9978cb9c9a194",
+      "input_tokens": 704,
+      "native_tokens": 704,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "b759caee",
+      "shard": "out_lightmem_s2",
+      "sha256": "8a23e4f8c0a5cb2467438726904304ea3e1ad375fabd608ba9282dfdf0addddb",
+      "input_tokens": 713,
+      "native_tokens": 713,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "b86304ba",
+      "shard": "out_lightmem_s2",
+      "sha256": "8611baa1e89ec7002c8547cad165c81fa6bdff06fe61aace903cbc9a9603f0ea",
+      "input_tokens": 805,
+      "native_tokens": 805,
+      "sessions": 41,
+      "done": 41,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "b9cfe692",
+      "shard": "out_lightmem_s2",
+      "sha256": "bdfae9b9616b82a60b47fc7abe1c6452a01c9c608d1784f5647b104d887970d5",
+      "input_tokens": 769,
+      "native_tokens": 769,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "ba358f49",
+      "shard": "out_lightmem_s2",
+      "sha256": "bdd1403cd82b7bf9615c3368cf73f267df37bcea3d8fcedb747c8156f0be86f4",
+      "input_tokens": 678,
+      "native_tokens": 678,
+      "sessions": 41,
+      "done": 41,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "ba358f49_abs",
+      "shard": "out_lightmem_s2",
+      "sha256": "df2bdc3a2ccffdf64837b97992fa306dca73676dc344360fea9e8f65e66fee92",
+      "input_tokens": 688,
+      "native_tokens": 688,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "bb7c3b45",
+      "shard": "out_lightmem_s2",
+      "sha256": "1f0dbe22173e392e142436c8584591c4455ecbef87260b0d4f4a30cffc22973c",
+      "input_tokens": 743,
+      "native_tokens": 743,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "bf659f65",
+      "shard": "out_lightmem_s2",
+      "sha256": "b6e3e78c44694ecba3b40ee277b95e5b848d4da0be591c73d6674bd7cba2488a",
+      "input_tokens": 687,
+      "native_tokens": 687,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "c19f7a0b",
+      "shard": "out_lightmem_s2",
+      "sha256": "e904d196407fd1227cf682994b77395e1924828eb117e21780dfc05baac3cffb",
+      "input_tokens": 677,
+      "native_tokens": 677,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "c4f10528",
+      "shard": "out_lightmem_s2",
+      "sha256": "d2775bb7f3fef60dd21b9a9ca420314a20307f2e441f3829c010c8212b7aaf4c",
+      "input_tokens": 696,
+      "native_tokens": 696,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "c5e8278d",
+      "shard": "out_lightmem_s2",
+      "sha256": "a3da7ee78139b8f0395bec90395263fdc48027919486e4c47ab31dd6b59b098d",
+      "input_tokens": 646,
+      "native_tokens": 646,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "c7cf7dfd",
+      "shard": "out_lightmem_s2",
+      "sha256": "df4d34e7740de3f85240f0aa41921693408d6bd7743f9028f7bbf9891e75508f",
+      "input_tokens": 730,
+      "native_tokens": 730,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "c8090214",
+      "shard": "out_lightmem_s2",
+      "sha256": "4538045a52310515766794bc4457eaa63f6df0cbe7c2ce62302e99db98f169fa",
+      "input_tokens": 710,
+      "native_tokens": 710,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "c8090214_abs",
+      "shard": "out_lightmem_s2",
+      "sha256": "79d73703142295ce61a1a26b728f012c86a7d1e13713fbef6c9dd67defc21f4b",
+      "input_tokens": 700,
+      "native_tokens": 700,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "c8c3f81d",
+      "shard": "out_lightmem_s2",
+      "sha256": "e3662f5bacb82a97f8731836450c425dba13d1a1c7bff3f973c4e37b38b99a2c",
+      "input_tokens": 778,
+      "native_tokens": 778,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "c960da58",
+      "shard": "out_lightmem_s2",
+      "sha256": "d31aafb5ce0ce587ae8dbbe68bf54d977745dfbc0b24ffbe019ba3baff080dad",
+      "input_tokens": 710,
+      "native_tokens": 710,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "c9f37c46",
+      "shard": "out_lightmem_s2",
+      "sha256": "ba3b81c91a2b899ac79b381bdcf9aecce9267f331c7419e872854954b802ba7a",
+      "input_tokens": 710,
+      "native_tokens": 710,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "caf9ead2",
+      "shard": "out_lightmem_s2",
+      "sha256": "ea9dcc0b7d6c98b42680018d7fdf1bc3e2a81ba4fbae846d91eb73d748fa1b5f",
+      "input_tokens": 666,
+      "native_tokens": 666,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "cc6d1ec1",
+      "shard": "out_lightmem_s2",
+      "sha256": "55de6510098dbc9880305068b9f3d6a6e24b178ebe7838ade23c119cb3093a7b",
+      "input_tokens": 693,
+      "native_tokens": 693,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "ceb54acb",
+      "shard": "out_lightmem_s2",
+      "sha256": "41eee195df6b545357cc07dd645bbfd6d96b419ac721ba75b713fc8ac1feaa50",
+      "input_tokens": 759,
+      "native_tokens": 759,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "d01c6aa8",
+      "shard": "out_lightmem_s2",
+      "sha256": "5343874ba27a6044cb4e856f4249924a6def2c118d37b109a460a831633d1d5c",
+      "input_tokens": 687,
+      "native_tokens": 687,
+      "sessions": 42,
+      "done": 42,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "d23cf73b",
+      "shard": "out_lightmem_s2",
+      "sha256": "1aa31e597bab97b7aa5701449f1f40e1257ac3d732589c67104f2ce77d613662",
+      "input_tokens": 720,
+      "native_tokens": 720,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "d3ab962e",
+      "shard": "out_lightmem_s3",
+      "sha256": "e7ae73264877e3621fb4feb90f2626f24c0011f1d3b302817fb7cb4ec94c4bd8",
+      "input_tokens": 729,
+      "native_tokens": 729,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "d52b4f67",
+      "shard": "out_lightmem_s2",
+      "sha256": "63821adfcc6358886cc5b27b038564bb065e56b9026da244e8a6b4c404ef19c5",
+      "input_tokens": 681,
+      "native_tokens": 681,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "d596882b",
+      "shard": "out_lightmem_s2",
+      "sha256": "677b3b4a7f4bcb373d0901407b60139fdb4d9dcdcabd11320280a2982ca7a50f",
+      "input_tokens": 736,
+      "native_tokens": 736,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "d6062bb9",
+      "shard": "out_lightmem_s2",
+      "sha256": "5c317e6801417e2eae3677200c7f54389e3b06fc1d8d9900e1d6960ca325cfb9",
+      "input_tokens": 776,
+      "native_tokens": 776,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "d682f1a2",
+      "shard": "out_lightmem_s2",
+      "sha256": "0a166153af9c9534a2bf7266baa9bdcb6ef85667d8d0351ece52b6c4cbc458ee",
+      "input_tokens": 656,
+      "native_tokens": 656,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "d851d5ba",
+      "shard": "out_lightmem_s2",
+      "sha256": "430882efe63ed569527bfa87335ad6c54af8e71e022885b49ccfb007ffac179c",
+      "input_tokens": 705,
+      "native_tokens": 705,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "d905b33f",
+      "shard": "out_lightmem_s2",
+      "sha256": "e0e469c8665be4f458f985284f9ba2d78c382da65d4ee29e56d9860d625618cd",
+      "input_tokens": 753,
+      "native_tokens": 753,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "dc439ea3",
+      "shard": "out_lightmem_s2",
+      "sha256": "95bc55d13210faaf4eb714bdec1607bdf7668c65f497550cbef35cca2e40257f",
+      "input_tokens": 744,
+      "native_tokens": 744,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "dccbc061",
+      "shard": "out_lightmem_s2",
+      "sha256": "b9e4557b9edbedce559808f6e2bfb5e35ed35727c4045948a38acb1c996114f2",
+      "input_tokens": 777,
+      "native_tokens": 777,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "e01b8e2f",
+      "shard": "out_lightmem_s2",
+      "sha256": "df06e7ef9fe074df4c78744c1ae0a88abf0902965234c145d378c50e9e949a3b",
+      "input_tokens": 660,
+      "native_tokens": 660,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "e25c3b8d",
+      "shard": "out_lightmem_s2",
+      "sha256": "fd5867beffbbae6d49c7bcad4df80b96e66df8a5cb4e441635da10cf10374a0a",
+      "input_tokens": 706,
+      "native_tokens": 706,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "e3038f8c",
+      "shard": "out_lightmem_s2",
+      "sha256": "9d9ae0d97bcfda41518a7f39e9ba5d927cd925f91cd5872e479200afc8d1d165",
+      "input_tokens": 685,
+      "native_tokens": 685,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "e3fc4d6e",
+      "shard": "out_lightmem_s2",
+      "sha256": "d303f36021590539a1bb8180b6f3b875ed739ae78e26fb5c57f3056b3083e1a2",
+      "input_tokens": 822,
+      "native_tokens": 822,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "e47becba",
+      "shard": "out_lightmem_s2",
+      "sha256": "b5828e3cfa940e48dc1f427a8a82668a754b42abdfca9ae0795db9060e2ae855",
+      "input_tokens": 673,
+      "native_tokens": 673,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "e56a43b9",
+      "shard": "out_lightmem_s2",
+      "sha256": "14d1f663be2da3c7f4f645f207a01a5a9fec7db5f032c0b40d6acc54bb5356bb",
+      "input_tokens": 751,
+      "native_tokens": 751,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "e5ba910e_abs",
+      "shard": "out_lightmem_s2",
+      "sha256": "3c9091760f4b253ad10c00aa7dae9eec2f3dbde4d2997fecf8662c9fec106abc",
+      "input_tokens": 760,
+      "native_tokens": 760,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "e6041065",
+      "shard": "out_lightmem_s2",
+      "sha256": "faf86299d919935411ab8e1a2bcefc2c6e092190dc651329b5bb7988f8e63d34",
+      "input_tokens": 761,
+      "native_tokens": 761,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "e831120c",
+      "shard": "out_lightmem_s2",
+      "sha256": "d4ead84ae6508e277d1277f832959e83e2f4d8a71a04aa53120fad6a7293a56c",
+      "input_tokens": 659,
+      "native_tokens": 659,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 1,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "e8a79c70",
+      "shard": "out_lightmem_s2",
+      "sha256": "7b34fb745f192ed6989c1c3f35d0a4d38f09688164b87e20714201135aa6fc2f",
+      "input_tokens": 673,
+      "native_tokens": 673,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 1,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "e9327a54",
+      "shard": "out_lightmem_s2",
+      "sha256": "5ddf8c97d379fee307fe359664364bc72689f39a98d6a08deaa508467258769a",
+      "input_tokens": 711,
+      "native_tokens": 711,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "eac54add",
+      "shard": "out_lightmem_s2",
+      "sha256": "acc2324d12308c9af32b4125ac8d5cd2569bbf3d14c07813b0bbd9e0eba318eb",
+      "input_tokens": 774,
+      "native_tokens": 774,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "ec81a493",
+      "shard": "out_lightmem_s2",
+      "sha256": "f68e1012a2360143e8805373ac6cedae5c82029ff7ab5401ee8aacee3ee36439",
+      "input_tokens": 708,
+      "native_tokens": 708,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "eeda8a6d",
+      "shard": "out_lightmem_s3",
+      "sha256": "7bb433d903de630dd3b58f91154e5f47b1bf73ae0725347121ceef550bc011ba",
+      "input_tokens": 762,
+      "native_tokens": 762,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "eeda8a6d_abs",
+      "shard": "out_lightmem_s3",
+      "sha256": "28279e866ecc68d0b35b8a1ea0522d6999f2f9730c34cdbaf87e588d2c8f3896",
+      "input_tokens": 668,
+      "native_tokens": 668,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "ef66a6e5",
+      "shard": "out_lightmem_s3",
+      "sha256": "5dd5f83d9b8f355e057852743c138f281e050c06565b9bf219e6c8f49ed89558",
+      "input_tokens": 692,
+      "native_tokens": 692,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "ef9cf60a",
+      "shard": "out_lightmem_s3",
+      "sha256": "fae9c3bb69ee5d624a79e6681d3bb109b08dce0925ab2e1c3bde660b00ceb140",
+      "input_tokens": 885,
+      "native_tokens": 885,
+      "sessions": 54,
+      "done": 54,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "efc3f7c2",
+      "shard": "out_lightmem_s3",
+      "sha256": "159d4c330285fda7e1607f3e58b5addfa80ec23540f1e60ec31a2b438085f485",
+      "input_tokens": 711,
+      "native_tokens": 711,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "f0e564bc",
+      "shard": "out_lightmem_s3",
+      "sha256": "97a613325746e0fbde40dacfa0ab3954a27484f6c2f019f8dbbc20e173f027bc",
+      "input_tokens": 693,
+      "native_tokens": 693,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "f35224e0",
+      "shard": "out_lightmem_s3",
+      "sha256": "ed9951b6406df2cffb9c83501bedffe33d161297b072e86d54da770a31064bcd",
+      "input_tokens": 718,
+      "native_tokens": 718,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "f4f1d8a4",
+      "shard": "out_lightmem_s3",
+      "sha256": "aefc4d64c963f3150b5b5d80e2fbe8ef6f98c298eaf637a445713ea58da143ff",
+      "input_tokens": 683,
+      "native_tokens": 683,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "f4f1d8a4_abs",
+      "shard": "out_lightmem_s3",
+      "sha256": "a033b65d2183e577595761446b46d411efc1db28ef05ee4b13fc53b6ef7028b6",
+      "input_tokens": 715,
+      "native_tokens": 715,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "f523d9fe",
+      "shard": "out_lightmem_s3",
+      "sha256": "cd4db78b575dc66481b800bed7a2f5a1ae32f46f44a3c9d30a62c5ce8875872d",
+      "input_tokens": 800,
+      "native_tokens": 800,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "fca70973",
+      "shard": "out_lightmem_s3",
+      "sha256": "c0334f57f669d8beb3a8d3b5433de3aebb0457db073185ef7bd4f9a3a228d270",
+      "input_tokens": 702,
+      "native_tokens": 702,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "fca762bc",
+      "shard": "out_lightmem_s3",
+      "sha256": "1f77a41e448570fa45e113a0180fba4b5fac56826c854f4c976f12a35130974e",
+      "input_tokens": 675,
+      "native_tokens": 675,
+      "sessions": 42,
+      "done": 42,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_0a05b494",
+      "shard": "out_lightmem_s3",
+      "sha256": "0c781e428c6d93abaceeeeb8878e2c7f3643297cba3a597ea7aae835647d1f6d",
+      "input_tokens": 684,
+      "native_tokens": 684,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_0b2f1d21",
+      "shard": "out_lightmem_s3",
+      "sha256": "05bd08081657aa551f6404feeecc0ba80e8b721973ae2c2926d6682d995a617e",
+      "input_tokens": 750,
+      "native_tokens": 750,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "gpt4_15e38248",
+      "shard": "out_lightmem_s3",
+      "sha256": "d9d68d5e6b8010ca6bde786c4ca6609c2a9eae605db168814deb60d69aff9a4e",
+      "input_tokens": 756,
+      "native_tokens": 756,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_1916e0ea",
+      "shard": "out_lightmem_s3",
+      "sha256": "31cea7e79ce93a4eac7e91e5ee68c57839fbec81ad916d433a6bee71c23fba55",
+      "input_tokens": 640,
+      "native_tokens": 640,
+      "sessions": 56,
+      "done": 56,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_194be4b3",
+      "shard": "out_lightmem_s3",
+      "sha256": "6b90414ec64f9ba42bdc4717c60938e0945d4d5fc0e9511624d7512447cb9478",
+      "input_tokens": 762,
+      "native_tokens": 762,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_1a1dc16d",
+      "shard": "out_lightmem_s3",
+      "sha256": "4963035bc7314986e4d08db71ed97a1da6c01cda51d94f1974b4ff42e5e4f6ee",
+      "input_tokens": 773,
+      "native_tokens": 773,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_1d4ab0c9",
+      "shard": "out_lightmem_s3",
+      "sha256": "f8328b70f68e45a886e4aa714ca343abb4f66a2ba5820df1a21c2e51e2d124b4",
+      "input_tokens": 767,
+      "native_tokens": 767,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_1d80365e",
+      "shard": "out_lightmem_s3",
+      "sha256": "cac624edf91a2fbafc463c9256a8f9cfd2a9b840a6a0d4def9419a9641067c9c",
+      "input_tokens": 714,
+      "native_tokens": 714,
+      "sessions": 51,
+      "done": 51,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_1e4a8aeb",
+      "shard": "out_lightmem_s3",
+      "sha256": "f873f2a2afb544862a638c93fff1307eb70a4237ecd6fd75a16a11a4acb1b9ee",
+      "input_tokens": 661,
+      "native_tokens": 661,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_2ba83207",
+      "shard": "out_lightmem_s3",
+      "sha256": "401c03fb0f70722f4fed11ec82888f7a426bbea06705f75d5be201e6c3aa4395",
+      "input_tokens": 695,
+      "native_tokens": 695,
+      "sessions": 53,
+      "done": 53,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_2d58bcd6",
+      "shard": "out_lightmem_s3",
+      "sha256": "375a82e58afd6b757b8ff136e5ae1b76e25a1ca38d808e4a7ea53be7c4e97d8e",
+      "input_tokens": 855,
+      "native_tokens": 855,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_2f56ae70",
+      "shard": "out_lightmem_s3",
+      "sha256": "50e25aaadcf926336bf30b555b8ae490321e7718b324d6847f5ea9d496114411",
+      "input_tokens": 681,
+      "native_tokens": 681,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_2f584639",
+      "shard": "out_lightmem_s3",
+      "sha256": "65c01df281d9e3bd35bda3bda1be69a50c52b67f70ccaad9e25e23d9e0d05ac0",
+      "input_tokens": 662,
+      "native_tokens": 662,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_2f8be40d",
+      "shard": "out_lightmem_s3",
+      "sha256": "cd37fb2ab1b3f9d7219778c5b87b313718cb07f410bdf05f72d1ca16eea224d7",
+      "input_tokens": 772,
+      "native_tokens": 772,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_31ff4165",
+      "shard": "out_lightmem_s3",
+      "sha256": "5635f763c2b812fac8666aef4676e67310923bb10f97fb8ebb15a3c426621f9b",
+      "input_tokens": 777,
+      "native_tokens": 777,
+      "sessions": 42,
+      "done": 42,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_372c3eed",
+      "shard": "out_lightmem_s3",
+      "sha256": "e7ec22fb80a288a2d92fcc97e118e0ae5d17f3938164d14473a4490c9cc0e1e0",
+      "input_tokens": 656,
+      "native_tokens": 656,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_372c3eed_abs",
+      "shard": "out_lightmem_s3",
+      "sha256": "398a46165423371cc470a0e372b8bb79a6e606faf82d4f1ab197b335a3e7671c",
+      "input_tokens": 689,
+      "native_tokens": 689,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_468eb063",
+      "shard": "out_lightmem_s3",
+      "sha256": "e2b049ca251baca5dbef60a2cedacaeb7303768205620f241e7326abe47b4d5c",
+      "input_tokens": 684,
+      "native_tokens": 684,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_468eb064",
+      "shard": "out_lightmem_s3",
+      "sha256": "9427c7034e2f637a936e77377c0f63c5f4a8ac990d1a7bc4d173d8c5a693c09a",
+      "input_tokens": 667,
+      "native_tokens": 667,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_483dd43c",
+      "shard": "out_lightmem_s3",
+      "sha256": "b07542160132efd0cca27c370e75571136f8363ce421359fce19384b4a212624",
+      "input_tokens": 674,
+      "native_tokens": 674,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_4cd9eba1",
+      "shard": "out_lightmem_s3",
+      "sha256": "64bd9f4e65286490b1e77b0f5c7a025028e819bf35d2623be934574ff841e2ed",
+      "input_tokens": 739,
+      "native_tokens": 739,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_4edbafa2",
+      "shard": "out_lightmem_s3",
+      "sha256": "13c3846b04ac75e7a221e25ff3fc20cc8fbc4cd1b476eceb661b5c85d7e254b9",
+      "input_tokens": 780,
+      "native_tokens": 780,
+      "sessions": 41,
+      "done": 41,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_4ef30696",
+      "shard": "out_lightmem_s3",
+      "sha256": "6ef352914346ffcb7204c221996176eb2528badc4300cb9bfab03f5b737c93b9",
+      "input_tokens": 716,
+      "native_tokens": 716,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_5438fa52",
+      "shard": "out_lightmem_s3",
+      "sha256": "5ae0be60122ba3fbcbea84873cc1f09d1fd839936a5be7b1085fea9227e84bed",
+      "input_tokens": 706,
+      "native_tokens": 706,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_5501fe77",
+      "shard": "out_lightmem_s3",
+      "sha256": "b8581164769985a13d61ec531ae020b42a29a913bcb48b03b5da06073fdcabca",
+      "input_tokens": 671,
+      "native_tokens": 671,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_59c863d7",
+      "shard": "out_lightmem_s3",
+      "sha256": "f68bf96ef800d178c344d5fc47032d2974223f410e69166f21b8815f057c5905",
+      "input_tokens": 792,
+      "native_tokens": 792,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_68e94288",
+      "shard": "out_lightmem_s3",
+      "sha256": "cae2fd71e07e97e8e17aa26fc02ddd9db34a2e6a1db1a13d4d8047d6a73f6205",
+      "input_tokens": 694,
+      "native_tokens": 694,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_6dc9b45b",
+      "shard": "out_lightmem_s3",
+      "sha256": "ed76cea31595e680348261cf1b3a1b2058dd76139f425b90d82984ba04660874",
+      "input_tokens": 719,
+      "native_tokens": 719,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_70e84552",
+      "shard": "out_lightmem_s3",
+      "sha256": "7d9afe732264b626c9e2f84888c470c669e95c2de96a348186dd9b7696e65526",
+      "input_tokens": 723,
+      "native_tokens": 723,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_70e84552_abs",
+      "shard": "out_lightmem_s3",
+      "sha256": "38da5d09bf9dc9d5f220d733133ed6faef8427ff9e441f400d0b745df8073a1a",
+      "input_tokens": 772,
+      "native_tokens": 772,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_731e37d7",
+      "shard": "out_lightmem_s3",
+      "sha256": "00814f3496fff5ab23c1230164798dcdc73a3ed229f810d64fc02be83db444a6",
+      "input_tokens": 707,
+      "native_tokens": 707,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_76048e76",
+      "shard": "out_lightmem_s3",
+      "sha256": "9f36508367fdee0b3abf69f684c9e68abac7e55f22bcff9903b06e63e32663a3",
+      "input_tokens": 649,
+      "native_tokens": 649,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_78cf46a3",
+      "shard": "out_lightmem_s3",
+      "sha256": "9429b3546c5d8526f6265c20d1f7340dae128c00f596fcd38e969bf7e61e5fa7",
+      "input_tokens": 720,
+      "native_tokens": 720,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_7abb270c",
+      "shard": "out_lightmem_s3",
+      "sha256": "6206c18534e46f42cf227bbf172d82f17a325bb5f00c5d6ebf08dc315d15af4e",
+      "input_tokens": 778,
+      "native_tokens": 778,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_7bc6cf22",
+      "shard": "out_lightmem_s3",
+      "sha256": "4958b0efb9c9c65c4599d8ceb35b0f421f33f4f8ae39e122f8552613f75548fa",
+      "input_tokens": 711,
+      "native_tokens": 711,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_7ca326fa",
+      "shard": "out_lightmem_s3",
+      "sha256": "b9bc31a3c48f8daa8f00f50e62856919b30c9ae19f92fb98a432ac4bbc18ccb0",
+      "input_tokens": 640,
+      "native_tokens": 640,
+      "sessions": 54,
+      "done": 54,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_7ddcf75f",
+      "shard": "out_lightmem_s3",
+      "sha256": "c41f8696fa7da0a941dd8f4d842019bc729ff5ca835165afe7661348e8336993",
+      "input_tokens": 680,
+      "native_tokens": 680,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_7de946e7",
+      "shard": "out_lightmem_s3",
+      "sha256": "ae862cb951ab29d4468604397c3de13ffb0025377a9cfbefdb49723b6f851250",
+      "input_tokens": 667,
+      "native_tokens": 667,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_7fce9456",
+      "shard": "out_lightmem_s3",
+      "sha256": "537b94bd7085cebcaf4e1b26f7f01091dceae53d4ce405f6adb5e01d0a697b19",
+      "input_tokens": 733,
+      "native_tokens": 733,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_88806d6e",
+      "shard": "out_lightmem_s3",
+      "sha256": "82ce50a6d466a5e517a73d21238c42b320bad1683c1a8c4e75bf1c29f8474787",
+      "input_tokens": 771,
+      "native_tokens": 771,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_8c8961ae",
+      "shard": "out_lightmem_s3",
+      "sha256": "c365b0f5efe0b967e5ee8afaaf7463e3f7087bafdaf6bf114e13c63eeb788486",
+      "input_tokens": 770,
+      "native_tokens": 770,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_93159ced",
+      "shard": "out_lightmem_s3",
+      "sha256": "b9fbda9f18895dcfab8d85734fbd61c4743ee7aad64a5140389e2a8662860982",
+      "input_tokens": 714,
+      "native_tokens": 714,
+      "sessions": 42,
+      "done": 42,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_93159ced_abs",
+      "shard": "out_lightmem_s3",
+      "sha256": "148c05230a314e3b3490920bfbfd1e6620037e7fe4597ec5348f3552cd62483b",
+      "input_tokens": 638,
+      "native_tokens": 638,
+      "sessions": 44,
+      "done": 44,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_93f6379c",
+      "shard": "out_lightmem_s3",
+      "sha256": "d14805be2459be09a97b9e8f0aa1a930060ec7c63d0c2f4d2897e47c0e9a7f80",
+      "input_tokens": 690,
+      "native_tokens": 690,
+      "sessions": 42,
+      "done": 42,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_ab202e7f",
+      "shard": "out_lightmem_s3",
+      "sha256": "fcd04a6b0fbacdec987411ea722c117dea831f4f660249eedac53894f1d0e037",
+      "input_tokens": 714,
+      "native_tokens": 714,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_af6db32f",
+      "shard": "out_lightmem_s3",
+      "sha256": "820c103cd38df8d80fcaf8927e1c1eee3068d2b0c841f72789e7903587d05447",
+      "input_tokens": 779,
+      "native_tokens": 779,
+      "sessions": 42,
+      "done": 42,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_b0863698",
+      "shard": "out_lightmem_s3",
+      "sha256": "f58a04c85b7ed79ef42c6af0a2194ccefc57175cb42c5651bb7beeb3dc026a54",
+      "input_tokens": 715,
+      "native_tokens": 715,
+      "sessions": 42,
+      "done": 42,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_b4a80587",
+      "shard": "out_lightmem_s3",
+      "sha256": "b9fb09a9044305689f3d54ae1dad696a5a623f5baae179dd46b912aa87cd323a",
+      "input_tokens": 719,
+      "native_tokens": 719,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_b5700ca0",
+      "shard": "out_lightmem_s3",
+      "sha256": "97667fe195c30d13dba711c0fa1c7968ea486ffe12f0339df042f6bfffc793ef",
+      "input_tokens": 689,
+      "native_tokens": 689,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_cd90e484",
+      "shard": "out_lightmem_s3",
+      "sha256": "231816736beab31f0222574ed112bd5a716409c57fb0d2369532a43c178bf186",
+      "input_tokens": 716,
+      "native_tokens": 716,
+      "sessions": 52,
+      "done": 52,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "gpt4_d12ceb0e",
+      "shard": "out_lightmem_s3",
+      "sha256": "8c760f11022e034348d355d55c32f23be88fe82262986d7550132119f80c2518",
+      "input_tokens": 632,
+      "native_tokens": 632,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_d6585ce8",
+      "shard": "out_lightmem_s3",
+      "sha256": "b8a1fc5af9ef1818e8b2584185896e8beb11f65e212f423421245f5ab4063c51",
+      "input_tokens": 685,
+      "native_tokens": 685,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_d84a3211",
+      "shard": "out_lightmem_s3",
+      "sha256": "4a80a38ff213b8d9b345e16b2330f3c824f00d78d1748a773c50d3841c40b52a",
+      "input_tokens": 681,
+      "native_tokens": 681,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_e05b82a6",
+      "shard": "out_lightmem_s3",
+      "sha256": "5c800a5220e40ebc64f6a010c74b3730752ab1223f813563cc380e074ef37436",
+      "input_tokens": 790,
+      "native_tokens": 790,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_e061b84f",
+      "shard": "out_lightmem_s3",
+      "sha256": "5568013f6c75df6e6d37a44ad644c8ba5043d86f49ad09cca1e360041e71b964",
+      "input_tokens": 731,
+      "native_tokens": 731,
+      "sessions": 46,
+      "done": 46,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_ec93e27f",
+      "shard": "out_lightmem_s3",
+      "sha256": "7010ddfa7ced092ff8b22d39f4725d713be6c8f89a4371e89dbae6393487dee8",
+      "input_tokens": 697,
+      "native_tokens": 697,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_f2262a51",
+      "shard": "out_lightmem_s3",
+      "sha256": "cef5d3e11c04961e90c741647c2d8b8bd5c8903edd19ebcea81f80734d8e0f8e",
+      "input_tokens": 790,
+      "native_tokens": 790,
+      "sessions": 45,
+      "done": 45,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_f420262c",
+      "shard": "out_lightmem_s3",
+      "sha256": "e516d2d6d2e9133b871bc8e699ea2be27ad395332f3a49e7967537a6654b07dd",
+      "input_tokens": 738,
+      "native_tokens": 738,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 1,
+        "retry_recovered": 0,
+        "retry_failed": 1
+      }
+    },
+    {
+      "qid": "gpt4_f420262d",
+      "shard": "out_lightmem_s3",
+      "sha256": "49228061423d2ef72ecd9b6c9c88914025ea4c38a9405b0a7f85fbd5c1885693",
+      "input_tokens": 797,
+      "native_tokens": 797,
+      "sessions": 43,
+      "done": 43,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_f49edff3",
+      "shard": "out_lightmem_s3",
+      "sha256": "1e4273d916934c86521657edcd47b32cb238100dd5a0adaf8584a6295fd1147f",
+      "input_tokens": 681,
+      "native_tokens": 681,
+      "sessions": 47,
+      "done": 47,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_fa19884d",
+      "shard": "out_lightmem_s3",
+      "sha256": "f83a0e0ed9eb55344e73a39d2eec4b1c07d10c65b4cf5334214fca1c488647bd",
+      "input_tokens": 693,
+      "native_tokens": 693,
+      "sessions": 50,
+      "done": 50,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_fe651585",
+      "shard": "out_lightmem_s3",
+      "sha256": "d88b40426a7fd8bd5b25857b38bfc046fc3372a663fecd6aaf091dfd68aaa430",
+      "input_tokens": 672,
+      "native_tokens": 672,
+      "sessions": 48,
+      "done": 48,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    },
+    {
+      "qid": "gpt4_fe651585_abs",
+      "shard": "out_lightmem_s3",
+      "sha256": "3f3e04ea1cbbdd12781e251c010bd16d757aa22b3dcb056ef83267474027105a",
+      "input_tokens": 639,
+      "native_tokens": 639,
+      "sessions": 49,
+      "done": 49,
+      "trimmed": false,
+      "retries": {
+        "retry_attempts": 0,
+        "retry_recovered": 0,
+        "retry_failed": 0
+      }
+    }
+  ]
+}

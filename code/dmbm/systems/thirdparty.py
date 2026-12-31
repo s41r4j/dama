@@ -6,12 +6,14 @@ the shared reader, not by each library's own answer prompt.
 from __future__ import annotations
 import importlib
 import os
+import re
 import shutil
 import sys
 import time
 import urllib.request
 from pathlib import Path
 
+from ..timeparse_shim import parse_any_date
 from .base import System, count_llm, lines
 
 PINS = {
@@ -53,13 +55,39 @@ def mem0_messages(session):
     return [{"role": "user", "content": line} for line in _speaker_lines(session)]
 
 
+_MEM0_TODAY_RE = re.compile(r"(- Today's date is )\d{4}-\d{2}-\d{2}(\.)")
+_MEM0_PROMPT_ATTRS = ("FACT_RETRIEVAL_PROMPT", "USER_MEMORY_EXTRACTION_PROMPT", "AGENT_MEMORY_EXTRACTION_PROMPT")
+
+
+def _patch_mem0_prompt_date(session_date: str, *, prompts_mod=None, utils_mod=None) -> str | None:
+    """Replace mem0ai's wall-clock `Today's date is YYYY-MM-DD.` with the session's ISO date."""
+    when = parse_any_date(session_date)
+    if when is None:
+        return None
+    iso = when.strftime("%Y-%m-%d")
+    if prompts_mod is None:
+        import mem0.configs.prompts as prompts_mod
+    if utils_mod is None:
+        import mem0.memory.utils as utils_mod
+    for mod in (prompts_mod, utils_mod):
+        for attr in _MEM0_PROMPT_ATTRS:
+            val = getattr(mod, attr, None)
+            if isinstance(val, str):
+                patched, n = _MEM0_TODAY_RE.subn(rf"\g<1>{iso}\g<2>", val)
+                if n:
+                    setattr(mod, attr, patched)
+    return iso
+
+
 class Mem0(System):
     """mem0ai (OSS): LLM fact extraction + ADD/UPDATE/DELETE per session; qdrant on disk; bge-small embedder on CPU."""
     name, needs_llm = "mem0", True
     TOP_K = 10
 
-    def __init__(self, **kw):
+    def __init__(self, *, session_date_prompt: bool = False, **kw):
         super().__init__(**kw)
+        self.session_date_prompt = bool(session_date_prompt)
+        self.patched_dates: list[str | None] = []
         count_llm(); _env(self.llm_url)
         self.mem = {}
 
@@ -81,6 +109,8 @@ class Mem0(System):
                 break
             msgs = mem0_messages(s)
             if msgs:
+                if self.session_date_prompt:
+                    self.patched_dates.append(_patch_mem0_prompt_date(s.date))
                 m.add(msgs, user_id=tag, metadata={"session_date": s.date, "session": s.session_id})
             self.done = si + 1
         self.mem[hid] = (m, tag)

@@ -40,7 +40,10 @@ def collect_method(method: str) -> tuple[dict[str, dict], list[dict]]:
         for p in sorted(res_dir.glob("*.json")):
             r = json.loads(p.read_text())
             if r.get("done") == r.get("sessions") and not r.get("truncated") and 0 <= int(r["input_tokens"]) <= 1500 and (r.get("raw") or "").strip():
-                found[r["qid"]] = r
+                qid = r["qid"]
+                if qid in found:
+                    raise ValueError(f"{method} duplicate qid {qid} in {d.name}")
+                found[qid] = r
     missing = sorted(set(ref) - set(found))
     assert not missing, f"{method} incomplete: {len(found)}/272 done, missing {len(missing)} (e.g. {missing[:5]})"
     jobs = []

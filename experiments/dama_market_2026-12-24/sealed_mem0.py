@@ -32,14 +32,25 @@ def sealed_qids() -> list[str]:
     return ids
 
 
-def stage(account: str, shard_name: str, start: int, end: int, workers: int = 8, explicit_qids: list[str] | None = None) -> Path:
+def stage(account: str, shard_name: str, start: int, end: int, workers: int = 8,
+          explicit_qids: list[str] | None = None, *, method: str = "mem0_fixed",
+          session_date_prompt: bool = True, dev_items: list[dict] | None = None) -> Path:
     assert account in ("s41r4j", "anonymousus3r"), f"Unauthorized account: {account}"
+    assert method in ("mem0", "mem0_fixed")
     all_ids = sealed_qids()
-    qids = explicit_qids if explicit_qids is not None else all_ids[start:end]
+    qids = [it["qid"] for it in dev_items] if dev_items is not None else (explicit_qids if explicit_qids is not None else all_ids[start:end])
     assert qids, "Empty shard"
 
     sys.path.insert(0, str(SRC))
     from dama_model.memory import READER_MAX_NEW, READER_RULES
+
+    cfg_meta = {
+        "method": method,
+        "session_date_prompt": bool(session_date_prompt),
+        "chronological_sort": True,
+        "reader_max_new": READER_MAX_NEW["assistant"],
+    }
+    config_hash = hashlib.sha256(json.dumps(cfg_meta, sort_keys=True).encode()).hexdigest()[:12]
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -53,6 +64,10 @@ def stage(account: str, shard_name: str, start: int, end: int, workers: int = 8,
             json.dumps(
                 {
                     "shard": shard_name,
+                    "method": method,
+                    "session_date_prompt": bool(session_date_prompt),
+                    "config_hash": config_hash,
+                    "mode": "dev" if dev_items is not None else "sealed",
                     "start": start,
                     "end": end,
                     "workers": workers,
@@ -62,9 +77,12 @@ def stage(account: str, shard_name: str, start: int, end: int, workers: int = 8,
                 }
             ),
         )
+        if dev_items is not None:
+            z.writestr("dev_items.json", json.dumps(dev_items))
         z.writestr("run_sealed_mem0.py", RUNNER)
 
-    dest = Path(tempfile.mkdtemp(prefix=f"sealed-mem0-{shard_name}-"))
+    slug_prefix = "dama-market-mem0-fixed" if method == "mem0_fixed" else "dama-market-mem0"
+    dest = Path(tempfile.mkdtemp(prefix=f"sealed-{method}-{shard_name}-"))
     (dest / "worker.py").write_text(
         f"""import base64, io, subprocess, sys, tempfile, zipfile
 work = tempfile.mkdtemp()
@@ -75,12 +93,12 @@ subprocess.run([sys.executable, "-m", "pip", "install", "-q", *deps], timeout=42
 subprocess.run([sys.executable, "run_sealed_mem0.py"], cwd=work, timeout=41400, check=True)
 """
     )
-    slug = f"{account}/dama-market-mem0-{shard_name}"
+    slug = f"{account}/{slug_prefix}-{shard_name}"
     (dest / "kernel-metadata.json").write_text(
         json.dumps(
             dict(
                 id=slug,
-                title=f"DAMA Market Mem0 {shard_name.upper()}",
+                title=f"DAMA Market {method.replace('_', ' ').title()} {shard_name.upper()}",
                 code_file="worker.py",
                 language="python",
                 kernel_type="script",
@@ -179,7 +197,11 @@ def run_one(qid: str):
         Session(s["sid"], s["date"], [Turn(t["speaker"], t["text"], t["dia"]) for t in s["turns"]])
         for s in item["sessions"]
     ]
-    obj = thirdparty.Mem0(llm_url=BASE + "/v1", workdir=str(Path.cwd() / f"w_{qid}"))
+    obj = thirdparty.Mem0(
+        llm_url=BASE + "/v1",
+        workdir=str(Path.cwd() / f"w_{qid}"),
+        session_date_prompt=bool(cfg.get("session_date_prompt", False)),
+    )
     counters = dict(retry_attempts=0, retry_recovered=0, retry_failed=0)
     orig = install_bounded_retry(counters)
     t0 = time.monotonic()
@@ -207,7 +229,10 @@ def run_one(qid: str):
         elapsed = round(time.monotonic() - t0, 2)
         rec = dict(
             qid=qid,
-            method="mem0",
+            method=cfg.get("method", "mem0_fixed"),
+            config_hash=cfg.get("config_hash", ""),
+            session_date_prompt=bool(cfg.get("session_date_prompt", False)),
+            patched_dates_count=sum(d is not None for d in getattr(obj, "patched_dates", [])),
             bench="lme",
             batch_size=cfg["workers"],
             sessions=len(sessions),
@@ -224,7 +249,9 @@ def run_one(qid: str):
             parsed=parse_answer(raw),
         )
         RES.mkdir(parents=True, exist_ok=True)
-        (RES / f"{qid}.json").write_text(json.dumps(rec))
+        tmp = RES / f"{qid}.json.tmp"
+        tmp.write_text(json.dumps(rec))
+        tmp.replace(RES / f"{qid}.json")
     finally:
         obj.close(qid)
 
@@ -254,33 +281,37 @@ def main():
         OMP_NUM_THREADS="1",
     )
     cfg = json.loads(Path("shard.json").read_text())
-    wanted = set(cfg["qids"])
-    raw_path = hf_hub_download("xiaowu0162/longmemeval-cleaned", "longmemeval_s_cleaned.json", repo_type="dataset")
     items_dir = Path("items")
     items_dir.mkdir(exist_ok=True)
-    found = 0
-    for it in json.loads(Path(raw_path).read_text()):
-        qid = it["question_id"]
-        if qid not in wanted:
-            continue
-        sessions = []
-        ordered = sorted(
-            zip(it["haystack_dates"], it["haystack_session_ids"], it["haystack_sessions"]),
-            key=lambda x: _lme_date_key(x[0]),
-        )
-        for date, sid, sess in ordered:
-            turns = []
-            for i, t in enumerate(sess):
-                txt = (t.get("content") or "").strip()
-                if txt:
-                    turns.append(dict(dia=f"{qid}:{sid}:{i}", speaker=t.get("role", "user"), text=txt))
-            if turns:
-                sessions.append(dict(sid=f"{qid}:{sid}", date=date, turns=turns))
-        (items_dir / f"{qid}.json").write_text(
-            json.dumps(dict(qid=qid, question=it["question"].strip(), date=it.get("question_date") or "", sessions=sessions))
-        )
-        found += 1
-    assert found == len(wanted), (found, len(wanted))
+    if cfg.get("mode") == "dev":
+        for it in json.loads(Path("dev_items.json").read_text()):
+            (items_dir / f"{it['qid']}.json").write_text(json.dumps(it))
+    else:
+        wanted = set(cfg["qids"])
+        raw_path = hf_hub_download("xiaowu0162/longmemeval-cleaned", "longmemeval_s_cleaned.json", repo_type="dataset")
+        found = 0
+        for it in json.loads(Path(raw_path).read_text()):
+            qid = it["question_id"]
+            if qid not in wanted:
+                continue
+            sessions = []
+            ordered = sorted(
+                zip(it["haystack_dates"], it["haystack_session_ids"], it["haystack_sessions"]),
+                key=lambda x: _lme_date_key(x[0]),
+            )
+            for date, sid, sess in ordered:
+                turns = []
+                for i, t in enumerate(sess):
+                    txt = (t.get("content") or "").strip()
+                    if txt:
+                        turns.append(dict(dia=f"{qid}:{sid}:{i}", speaker=t.get("role", "user"), text=txt))
+                if turns:
+                    sessions.append(dict(sid=f"{qid}:{sid}", date=date, turns=turns))
+            (items_dir / f"{qid}.json").write_text(
+                json.dumps(dict(qid=qid, question=it["question"].strip(), date=it.get("question_date") or "", sessions=sessions))
+            )
+            found += 1
+        assert found == len(wanted), (found, len(wanted))
 
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "uv"], check=True, timeout=150)
     subprocess.run(["uv", "venv", "--python", "3.12", "env"], check=True, timeout=180)
@@ -358,19 +389,39 @@ if __name__ == "__main__":
 """
 
 if __name__ == "__main__":
-    if sys.argv[2] == "missing":
+    if sys.argv[2] == "dev5":
+        from itertools import groupby
+        acct = sys.argv[1]
+        rows = json.loads((HERE.parent / "dama_fast_2026-12-13/out_kaggle_stage2/lme_complete.json").read_text())
+        assert len(rows) == 218 and all(r["split"] == "dev" for r in rows)
+        chosen = sorted((r for r in rows if r.get("type") == "temporal-reasoning" and not r["abs"]), key=lambda r: r["qid"])[:5]
+        dev_items = []
+        for r in chosen:
+            sessions = []
+            for sid, grp in groupby(r["turns"], lambda t: t["session"]):
+                g = list(grp)
+                sessions.append(dict(sid=f"{r['qid']}:{sid}", date=g[0]["date"], turns=[{k: t[k] for k in ("dia", "speaker", "text")} for t in g]))
+            dev_items.append(dict(qid=r["qid"], question=r["question"], date=r["date"], sessions=sessions))
+        print(stage(acct, "dev5", 0, len(dev_items), workers=5, method="mem0_fixed", session_date_prompt=True, dev_items=dev_items))
+    elif sys.argv[2] == "missing":
         acct, shard_name = sys.argv[1], sys.argv[3]
-        w = int(sys.argv[4]) if len(sys.argv) > 4 else 8
+        limit = int(sys.argv[4]) if len(sys.argv) > 4 else 68
+        offset = int(sys.argv[5]) if len(sys.argv) > 5 else 0
+        w = int(sys.argv[6]) if len(sys.argv) > 6 else 8
         all_ids = set(sealed_qids())
         done = set()
-        for d in sorted(HERE.glob("out_mem0_s*")):
+        # Isolated strictly to out_mem0_fixed_s* — NEVER reads legacy 2026-corrupted out_mem0_s*!
+        for d in sorted(HERE.glob("out_mem0_fixed_s*")):
             for p in (d / "results").glob("*.json"):
                 r = json.loads(p.read_text())
-                if r["done"] == r["sessions"] and not r["truncated"] and 0 <= r["input_tokens"] <= 1500 and r["raw"].strip():
+                if (r.get("method") == "mem0_fixed" and r.get("session_date_prompt") is True
+                        and r["done"] == r["sessions"] and not r["truncated"]
+                        and 0 <= r["input_tokens"] <= 1500 and r["raw"].strip()):
                     done.add(r["qid"])
-        missing = sorted(all_ids - done)
-        print(stage(acct, shard_name, 0, len(missing), w, explicit_qids=missing))
+        missing = sorted(all_ids - done)[offset:offset + limit]
+        assert missing, "No missing mem0_fixed histories in requested slice!"
+        print(stage(acct, shard_name, 0, len(missing), w, explicit_qids=missing, method="mem0_fixed", session_date_prompt=True))
     else:
         acct, name, s, e = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
         w = int(sys.argv[5]) if len(sys.argv) > 5 else 8
-        print(stage(acct, name, s, e, w))
+        print(stage(acct, name, s, e, w, method="mem0_fixed", session_date_prompt=True))
