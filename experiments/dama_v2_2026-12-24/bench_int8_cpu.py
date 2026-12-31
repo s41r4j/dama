@@ -157,8 +157,10 @@ def main():
         ref_top1.append(int(order[0]))
         ref_top5.append(set(int(x) for x in order[:5]))
 
-    # Export FP32 ONNX once
-    fp32_path = OUT / "gte_fp32.onnx"
+    # Export FP32 ONNX once in /tmp so /kaggle/working only stores the small JSON report
+    tmp_dir = Path("/tmp/onnx_bench")
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    fp32_path = tmp_dir / "gte_fp32.onnx"
     sample = (torch.from_numpy(enc_list[0][0]), torch.from_numpy(enc_list[0][1]))
     torch.onnx.export(
         mod, sample, str(fp32_path), input_names=["ids", "att"], output_names=["out"],
@@ -168,15 +170,13 @@ def main():
 
     variants = {
         "fp32_onnx": fp32_path,
-        "int8_current": OUT / "gte_int8_current.onnx",
-        "int8_rr": OUT / "gte_int8_rr.onnx",
-        "int8_rr_pc": OUT / "gte_int8_rr_pc.onnx",
+        "int8_current": tmp_dir / "gte_int8_current.onnx",
+        "int8_rr": tmp_dir / "gte_int8_rr.onnx",
+        "int8_rr_pc": tmp_dir / "gte_int8_rr_pc.onnx",
     }
     quantize_dynamic(str(fp32_path), str(variants["int8_current"]), weight_type=QuantType.QInt8)
-    quantize_dynamic(str(fp32_path), str(variants["int8_rr"]),
-                     activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8, reduce_range=True)
-    quantize_dynamic(str(fp32_path), str(variants["int8_rr_pc"]),
-                     activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8, reduce_range=True, per_channel=True)
+    quantize_dynamic(str(fp32_path), str(variants["int8_rr"]), weight_type=QuantType.QInt8, reduce_range=True)
+    quantize_dynamic(str(fp32_path), str(variants["int8_rr_pc"]), weight_type=QuantType.QInt8, reduce_range=True, per_channel=True)
 
     so = ort.SessionOptions()
     so.intra_op_num_threads = 1

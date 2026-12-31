@@ -369,7 +369,7 @@ torch.onnx.export(
     dynamic_axes={"ids": {0: "b", 1: "t"}, "att": {0: "b", 1: "t"}, "out": {0: "b", 1: "t"}},
     dynamo=False,
 )
-quantize_dynamic(str(fp32_onnx), str(int8_onnx), activation_type=QuantType.QUInt8, weight_type=QuantType.QInt8, reduce_range=True, per_channel=True)
+quantize_dynamic(str(fp32_onnx), str(int8_onnx), weight_type=QuantType.QInt8, reduce_range=True, per_channel=True)
 
 so = ort.SessionOptions()
 so.intra_op_num_threads = 1
