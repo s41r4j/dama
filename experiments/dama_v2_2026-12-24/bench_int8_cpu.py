@@ -144,8 +144,8 @@ def main():
     docs /= np.maximum(np.linalg.norm(docs, axis=-1, keepdims=True), 1e-12)
     # Inject 4 query-aligned docs per query to create realistic sharp rank margins
     def maxsim_scores(qvec, doc_pool):
-        # qvec: (L, 128), doc_pool: (N, D, 128) -> (N,)
-        sims = np.einsum("ld,ndm->nlm", qvec, doc_pool)
+        # qvec: (L, 128), doc_pool: (N, M, 128) -> (N,)
+        sims = np.einsum("ld,nmd->nlm", qvec, doc_pool)
         return sims.max(axis=-1).sum(axis=-1)
 
     ref_top1 = []
